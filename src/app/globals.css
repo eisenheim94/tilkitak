@@ -152,8 +152,10 @@
   }
 }
 
-/* Reduced motion removes movement and keeps fades: transform transitions
-   become instant, opacity and colour transitions keep their duration.
+/* Reduced motion removes movement and keeps fades: transform, translate,
+   scale and rotate transitions become instant (they are not in the list),
+   opacity and colour transitions keep their duration. display, overlay and
+   visibility stay so discrete exit fades are not cut short.
    Keyframe animations that move things are not covered here; gate them with
    motion-reduce:animate-none or @media (prefers-reduced-motion: no-preference). */
 @media (prefers-reduced-motion: reduce) {
@@ -161,7 +163,8 @@
   *::before,
   *::after {
     transition-property:
-      opacity, color, background-color, border-color, outline-color, box-shadow !important;
+      opacity, color, background-color, border-color, outline-color, box-shadow,
+      display, overlay, visibility !important;
     scroll-behavior: auto !important;
   }
 }

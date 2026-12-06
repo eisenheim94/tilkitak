@@ -27,6 +27,7 @@
 - Одна темна тема. Кольори тільки з токенів у `src/app/globals.css`. Радіус 0 всюди, крім 3D-програвача та iframe Spotify.
 - Спектральний градієнт тільки на бейджах релізів, лінії прогресу та фокус-кільці. `#FF4733` тільки на програвачі й на помилках форми.
 - Анімуються лише `transform` і `opacity`. Без `transition: all`, без `ease-in`, без слухачів події scroll. `prefers-reduced-motion` прибирає рух, а затухання лишає: у `globals.css` переходи властивості `transform` стають миттєвими, а `opacity` і кольори зберігають тривалість. Keyframe-анімації, що щось рухають, треба самим вимкнути через `motion-reduce:animate-none` або `@media (prefers-reduced-motion: no-preference)`.
+- У Tailwind 4 класи `translate-*`, `scale-*` і `rotate-*` задають окремі властивості `translate`, `scale`, `rotate`, а не `transform`. Тому перехід має називати саме їх (`transition-[translate,scale,opacity]`) або використовувати `transition-transform`, але ніколи не `transition-[transform]` окремо.
 - Усі класи `hover:` і `group-hover:` працюють лише при `(hover: hover) and (pointer: fine)` (кастомний варіант у `globals.css`).
 - Стандартна палітра Tailwind вимкнена (`--color-*: initial`): компілюються тільки токени з `globals.css`, тож `bg-white` чи `bg-black` не існують.
 - Токени `accent` (`#FF4733`) і `muted` (`#BCBCBC`) не мають значення shadcn (там це фони). Після кожного `shadcn add` перевірити новий компонент на класи `bg-accent`, `bg-muted`, `text-muted-foreground`.
