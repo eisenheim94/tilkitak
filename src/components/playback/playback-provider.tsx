@@ -81,9 +81,6 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
               controller.loadUri(c.uri);
               controller.play();
               break;
-            case "load":
-              controller.loadUri(c.uri);
-              break;
             case "play":
               controller.play();
               break;

@@ -43,7 +43,8 @@ const SILENT_PREV_RESTART_MS = 3000;
 
 /**
  * A record picked while the engine was loading has not been handed to the embed
- * yet; when the embed becomes ready it is loaded (without playing).
+ * yet; when the embed becomes ready it is loaded and started, as if the visitor's
+ * click had just happened.
  */
 function needsLoad(s: PlaybackState): boolean {
   return s.view === "player" && !s.loaded && s.uri !== null && effectiveMode(s) !== "silent";
@@ -57,7 +58,7 @@ export function commandsFor(s: PlaybackState, e: PlaybackEvent): Command[] {
   const mode = effectiveMode(s);
   switch (e.type) {
     case "engine-ready":
-      return s.engine === "unavailable" || !needsLoad(s) || !s.uri ? [] : [{ type: "load", uri: s.uri }];
+      return s.engine === "unavailable" || !needsLoad(s) || !s.uri ? [] : [{ type: "load-and-play", uri: s.uri }];
     case "select": {
       const nextMode: SoundMode = s.engine === "unavailable" ? "silent" : e.declaredMode;
       if (nextMode === "silent") {
@@ -96,8 +97,8 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
     case "engine-ready": {
       // A late ready must not turn a silent record back into a Spotify one.
       if (s.engine === "unavailable") return s;
-      const loaded = s.loaded || needsLoad(s);
-      return s.engine === "ready" && loaded === s.loaded ? s : { ...s, engine: "ready", loaded };
+      if (needsLoad(s)) return { ...s, engine: "ready", loaded: true, status: "starting" };
+      return s.engine === "ready" ? s : { ...s, engine: "ready" };
     }
 
     case "engine-unavailable": {

@@ -36,7 +36,6 @@ export type PlaybackEvent =
 
 export type Command =
   | { type: "load-and-play"; uri: string }
-  | { type: "load"; uri: string }
   | { type: "play" }
   | { type: "pause" }
   | { type: "resume" }

@@ -28,16 +28,25 @@ describe("select", () => {
     expect(commandsFor(down, e)).toEqual([]);
     expect(reduce(down, e).status).toBe("playing");
   });
-  it("waits when the engine is still loading, then loads on the next play press", () => {
+  it("waits when the engine is still loading, then starts by itself once it is ready", () => {
     const s = run(initialState, { type: "select", ...ALBUM, now: 0 });
     expect(s).toMatchObject({ status: "blocked", loaded: false });
-    // When the engine becomes ready the record is handed to the embed without playing.
-    const s2 = reduce(s, { type: "engine-ready" });
-    expect(s2).toMatchObject({ status: "blocked", loaded: true });
+    const ev: PlaybackEvent = { type: "engine-ready" };
+    expect(commandsFor(s, ev)).toEqual([{ type: "load-and-play", uri: "spotify:album:A" }]);
+    const s2 = reduce(s, ev);
+    expect(s2).toMatchObject({ engine: "ready", status: "starting", loaded: true });
+    // If the browser blocks the start, the timeout asks for a press, which sends play().
+    const blocked = reduce(s2, { type: "start-timeout" });
+    expect(blocked.status).toBe("blocked");
     const press: PlaybackEvent = { type: "play-pressed", now: 10 };
-    // Nothing has played yet, so the cued embed gets play(), not resume().
-    expect(commandsFor(s2, press)).toEqual([{ type: "play" }]);
-    expect(reduce(s2, press)).toMatchObject({ status: "starting", loaded: true });
+    expect(commandsFor(blocked, press)).toEqual([{ type: "play" }]);
+    expect(reduce(blocked, press)).toMatchObject({ status: "starting", loaded: true });
+  });
+  it("follows a genuine playing update after the automatic start", () => {
+    const s = run(initialState, { type: "select", ...ALBUM, now: 0 }, { type: "engine-ready" });
+    const playing = reduce(s, update({ now: 3000 }));
+    expect(playing).toMatchObject({ status: "playing", started: true, trackIndex: 0 });
+    expect(shouldClearStartTimer(s, playing)).toBe(true);
   });
   it("selecting a silent record while a Spotify record plays pauses Spotify", () => {
     const playing = run(ready, { type: "select", ...ALBUM, now: 0 }, update({}));
@@ -55,14 +64,14 @@ describe("engine", () => {
     expect(reduce(silentPlaying, { type: "engine-ready" })).toEqual(silentPlaying);
     expect(commandsFor(silentPlaying, { type: "engine-ready" })).toEqual([]);
   });
-  it("loads a record picked during loading once the engine is ready, and only once", () => {
+  it("starts a record picked during loading once the engine is ready, and only once", () => {
     const waiting = run(initialState, { type: "select", ...ALBUM, now: 0 });
-    expect(commandsFor(waiting, { type: "engine-ready" })).toEqual([{ type: "load", uri: "spotify:album:A" }]);
-    const loaded = reduce(waiting, { type: "engine-ready" });
-    expect(loaded).toMatchObject({ engine: "ready", loaded: true, status: "blocked" });
+    expect(commandsFor(waiting, { type: "engine-ready" })).toEqual([{ type: "load-and-play", uri: "spotify:album:A" }]);
+    const started = reduce(waiting, { type: "engine-ready" });
+    expect(started).toMatchObject({ engine: "ready", loaded: true, status: "starting" });
     // The embed fires ready again after every loadUri.
-    expect(commandsFor(loaded, { type: "engine-ready" })).toEqual([]);
-    expect(reduce(loaded, { type: "engine-ready" })).toEqual(loaded);
+    expect(commandsFor(started, { type: "engine-ready" })).toEqual([]);
+    expect(reduce(started, { type: "engine-ready" })).toEqual(started);
   });
   it("does not load anything for the shelf or a silent record", () => {
     expect(commandsFor(initialState, { type: "engine-ready" })).toEqual([]);
