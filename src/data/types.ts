@@ -1,0 +1,58 @@
+export type ProductKind = "vinyl" | "cd" | "merch";
+
+export type Badge = "new" | "top" | "recommended" | "exclusive" | "new-format";
+
+export const BADGE_LABEL: Record<Badge, string> = {
+  new: "NEW",
+  top: "TOP",
+  recommended: "ТТР РЕКОМЕНДУЄ",
+  exclusive: "ЕКСКЛЮЗИВНО",
+  "new-format": "НОВИЙ ФОРМАТ",
+};
+
+export type SoundMode = "album" | "artist" | "silent";
+
+export type SpotifySource =
+  | { type: "album"; uri: string; trackUris: string[] }
+  | { type: "artist"; uri: string };
+
+/** A line of the track list as the live site writes it: position and title, no duration. */
+export interface SiteTrack {
+  pos: string;
+  title: string;
+}
+
+export interface Product {
+  slug: string;
+  /** Absolute live-site URL. */
+  url: string;
+  kind: ProductKind;
+  /** Absent for compilations and merch. */
+  artist?: string;
+  title: string;
+  badges: Badge[];
+  priceUah?: number;
+  /** For example "1xLP, Limited Edition, Hand Numbered, 180g". */
+  edition?: string;
+  /** Colour name as written on the site. */
+  color?: string;
+  /** For example "499 примірників". */
+  pressing?: string;
+  /** As written on the site. */
+  releaseDate?: string;
+  /** "/covers/<slug>.<ext>" */
+  cover: string;
+  coverWidth: number;
+  coverHeight: number;
+  /**
+   * Circular crop of the cover on the record label: percent, percent, multiplier. Default 50, 50, 1.
+   * The point (x%, y%) of the cover is moved to the centre of the circle and the cover is zoomed
+   * around it: `object-position` and `transform-origin` are `x% y%`, `transform` is
+   * `translate(50-x %, 50-y %) scale(scale)`. A multiplier under 1 shows more of the cover and
+   * leaves the dark label background visible around it.
+   */
+  labelFocus?: { x: number; y: number; scale: number };
+  inCascade: boolean;
+  tracklist?: SiteTrack[];
+  spotify?: SpotifySource;
+}
