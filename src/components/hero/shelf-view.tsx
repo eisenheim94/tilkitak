@@ -25,7 +25,7 @@ function indexOfSlug(slug: string | null): number | null {
 
 /** The longest titles must stay within two lines of the text block. */
 function titleSize(title: string): string {
-  return title.length <= 14 ? "text-4xl md:text-5xl" : "text-3xl md:text-4xl";
+  return title.length <= 14 ? "text-4xl lg:text-5xl" : "text-3xl lg:text-4xl";
 }
 
 function Rule() {
@@ -38,9 +38,9 @@ interface ShelfViewProps {
 }
 
 /**
- * The cascade of records with the chosen release's text over it (beside it on narrow
- * screens it sits below). The chosen index follows the playback provider: when another
- * part of the page selects a release, the shelf moves to it.
+ * The cascade of records and the chosen release's text. From lg up the text sits over the
+ * cascade at the top left; below lg it sits under the cascade. The chosen record follows the
+ * playback provider: when another part of the page selects a release, the shelf moves to it.
  */
 export function ShelfView({ activeSlideRef }: ShelfViewProps) {
   const { state, select } = usePlayback();
@@ -67,9 +67,9 @@ export function ShelfView({ activeSlideRef }: ShelfViewProps) {
   return (
     <div
       className={cn(
-        "relative flex h-full flex-col justify-center md:block",
-        "[--shelf-h:clamp(340px,calc(100dvh-68px-17rem),480px)] md:[--shelf-h:calc(100dvh-68px)]",
-        "[--shelf-disc:clamp(220px,62vw,420px)] md:[--shelf-disc:clamp(170px,min(50vmin,38vw),420px)]",
+        "relative flex h-full flex-col justify-center lg:block",
+        "[--shelf-h:clamp(340px,calc(100dvh-68px-17rem),520px)] lg:[--shelf-h:calc(100dvh-68px)]",
+        "[--shelf-disc:clamp(220px,62vw,340px)] lg:[--shelf-disc:clamp(170px,min(50vmin,38vw),420px)]",
       )}
     >
       <div
@@ -93,16 +93,16 @@ export function ShelfView({ activeSlideRef }: ShelfViewProps) {
           frame={false}
           hint=""
           background="transparent"
-          color="#FAFAFA"
+          color="var(--color-foreground)"
           serif={display}
           sans={sans}
           display={display}
           fontHref={null}
-          ariaLabel="Нові релізи"
+          ariaLabel="Каскад платівок"
         />
       </div>
 
-      <div className="pointer-events-none px-5 pt-6 pb-10 md:absolute md:top-24 md:left-10 md:w-[min(26rem,46%)] md:p-0">
+      <div className="pointer-events-none px-5 pt-6 pb-10 lg:absolute lg:top-24 lg:left-10 lg:w-[min(26rem,46%)] lg:p-0">
         <div key={release.slug} className="animate-in duration-200 ease-(--ease-out) fade-in">
           <p className="font-mono text-xs tracking-[0.14em] text-subtle uppercase">Нові релізи</p>
           <h1

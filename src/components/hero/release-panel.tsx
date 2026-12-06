@@ -7,16 +7,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import type { Product } from "@/data/types";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { releaseFacts } from "./release-facts";
 import { SilentTracklist } from "./silent-tracklist";
-
-function facts(release: Product): { label: string; value: string }[] {
-  const rows = [
-    { label: "Колір", value: release.color },
-    { label: "Тираж", value: release.pressing },
-    { label: "Дата релізу", value: release.releaseDate },
-  ];
-  return rows.filter((r): r is { label: string; value: string } => Boolean(r.value));
-}
 
 /**
  * The column next to the player. `release` is null only before the first record is chosen,
@@ -27,14 +19,14 @@ export function ReleasePanel({ release }: { release: Product | null }) {
   const { mode } = usePlayback();
   const { add } = useCart();
   const silent = mode === "silent";
-  const rows = release ? facts(release) : [];
+  const rows = release ? releaseFacts(release) : [];
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
       {release ? (
         <header className="flex flex-col gap-2">
           {release.artist ? (
-            <p className="font-mono text-xs tracking-[0.08em] text-subtle uppercase">
+            <p className="font-sans text-sm text-muted">
               {release.artist}
             </p>
           ) : null}

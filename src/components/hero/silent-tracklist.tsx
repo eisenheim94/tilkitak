@@ -2,25 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { usePlayback } from "@/components/playback/playback-provider";
-import type { Product, SiteTrack } from "@/data/types";
+import type { Product } from "@/data/types";
 import { cn } from "@/lib/utils";
-
-interface Group {
-  heading: string | null;
-  tracks: { track: SiteTrack; index: number }[];
-}
-
-/** Consecutive tracks with the same disc heading, each keeping its index in the whole list. */
-function groupByDisc(tracklist: SiteTrack[]): Group[] {
-  const groups: Group[] = [];
-  tracklist.forEach((track, index) => {
-    const heading = track.disc ?? null;
-    const last = groups[groups.length - 1];
-    if (last && last.heading === heading) last.tracks.push({ track, index });
-    else groups.push({ heading, tracks: [{ track, index }] });
-  });
-  return groups;
-}
+import { groupByDisc } from "./disc-groups";
 
 /**
  * The site track list as plain text, with an honest line about why there is no embed.
@@ -33,13 +17,14 @@ export function SilentTracklist({ release }: { release: Product }) {
   const current = state.trackIndex;
   const tracklist = release.tracklist;
 
-  // Keep the highlighted line inside the scroll box without moving the page.
+  // Keep the highlighted line inside the scroll box (capped from lg up) without moving the page.
   useEffect(() => {
     const box = listRef.current;
     if (!box || current === null) return;
     const row = box.querySelector<HTMLElement>("[aria-current]");
     if (!row) return;
-    const top = row.offsetTop - box.offsetTop;
+    // The scroll box is positioned, so it is the row's offsetParent.
+    const top = row.offsetTop;
     if (top < box.scrollTop) box.scrollTop = top;
     else if (top + row.offsetHeight > box.scrollTop + box.clientHeight) {
       box.scrollTop = top + row.offsetHeight - box.clientHeight;
@@ -52,11 +37,11 @@ export function SilentTracklist({ release }: { release: Product }) {
     <div className="flex flex-col gap-4">
       <p className="font-mono text-[13px] text-muted">{line}</p>
       {tracklist && tracklist.length > 0 ? (
-        <div ref={listRef} className="relative max-h-[352px] overflow-y-auto pr-2">
+        <div ref={listRef} className="relative pr-2 lg:max-h-[352px] lg:overflow-y-auto">
           {groupByDisc(tracklist).map((group, g) => (
             <div key={g} className={cn(g > 0 && "mt-5")}>
               {group.heading ? (
-                <h3 className="mb-2 font-mono text-xs tracking-[0.08em] text-subtle uppercase">
+                <h3 className="mb-2 font-mono text-xs text-subtle">
                   {group.heading}
                 </h3>
               ) : null}

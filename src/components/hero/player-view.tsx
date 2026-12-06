@@ -78,7 +78,7 @@ interface PlayerViewProps {
   discRef?: RefObject<HTMLDivElement | null>;
 }
 
-/** The record player on the left, the release panel on the right (one column below md). */
+/** The record player on the left, the release panel on the right (one column below lg). */
 export function PlayerView({ discRef }: PlayerViewProps) {
   const { release, back } = usePlayback();
   const columnRef = useRef<HTMLDivElement>(null);
@@ -96,7 +96,7 @@ export function PlayerView({ discRef }: PlayerViewProps) {
         До платівок
       </Button>
 
-      <div className="mx-auto grid w-full max-w-[1280px] items-center gap-10 md:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)] md:gap-12">
+      <div className="mx-auto grid w-full max-w-[1280px] items-center gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)] lg:gap-12">
         <div ref={columnRef} className="flex min-w-0 justify-center">
           <StagePlayer size={size} discRef={discRef} />
         </div>
@@ -108,22 +108,28 @@ export function PlayerView({ discRef }: PlayerViewProps) {
 
 /**
  * The only accessible "now playing" text: the player's LCD and knob are hidden from assistive
- * technology. It changes on a record or track change, never on the clock. Lives outside the
+ * technology. It changes on a record or track change, never on the clock, and keeps its last
+ * text through pause and resume. Lives outside the
  * views so an inert view does not swallow the announcement.
  */
 export function NowPlayingAnnouncer() {
-  const { state, release } = usePlayback();
-  let text = "";
-  if (release) {
+  const { state, release, mode } = usePlayback();
+  const [announced, setAnnounced] = useState("");
+
+  // Announce only while playing. A Spotify album first plays with an unknown track number
+  // and learns it a moment later, so wait for the number there to say it once, not twice.
+  const ready =
+    release !== null && state.status === "playing" && (mode !== "album" || state.trackIndex !== null);
+  if (ready) {
     const who = release.artist ? `${release.artist} ${release.title}` : release.title;
-    text =
-      state.trackIndex === null
-        ? `Грає: ${who}`
-        : `Грає: ${who}, трек ${state.trackIndex + 1}`;
+    const text =
+      state.trackIndex === null ? `Грає: ${who}` : `Грає: ${who}, трек ${state.trackIndex + 1}`;
+    if (text !== announced) setAnnounced(text);
   }
+
   return (
     <div aria-live="polite" aria-atomic="true" className="sr-only">
-      {text}
+      {announced}
     </div>
   );
 }
