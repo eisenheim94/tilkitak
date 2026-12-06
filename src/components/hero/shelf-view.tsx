@@ -1,0 +1,146 @@
+"use client";
+
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { usePlayback } from "@/components/playback/playback-provider";
+import { Button, buttonVariants } from "@/components/ui/button";
+import DiscCascadeCarousel from "@/components/ui/disc-cascade-carousel";
+import { cascadeReleases } from "@/data/products";
+import { formatPrice } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+const display = "var(--font-display), ui-sans-serif, system-ui, sans-serif";
+const sans = "var(--font-onest), ui-sans-serif, system-ui, sans-serif";
+
+const items = cascadeReleases.map((p) => ({
+  title: p.title,
+  src: p.cover,
+  labelFocus: p.labelFocus,
+}));
+
+function indexOfSlug(slug: string | null): number | null {
+  if (slug === null) return null;
+  const i = cascadeReleases.findIndex((p) => p.slug === slug);
+  return i === -1 ? null : i;
+}
+
+/** The longest titles must stay within two lines of the text block. */
+function titleSize(title: string): string {
+  return title.length <= 14 ? "text-4xl md:text-5xl" : "text-3xl md:text-4xl";
+}
+
+function Rule() {
+  return <span aria-hidden="true" className="h-3.5 w-px bg-line" />;
+}
+
+interface ShelfViewProps {
+  /** Receives the element of the chosen record's slide, for the shelf to player flight. */
+  activeSlideRef?: RefObject<HTMLElement | null>;
+}
+
+/**
+ * The cascade of records with the chosen release's text over it (beside it on narrow
+ * screens it sits below). The chosen index follows the playback provider: when another
+ * part of the page selects a release, the shelf moves to it.
+ */
+export function ShelfView({ activeSlideRef }: ShelfViewProps) {
+  const { state, select } = usePlayback();
+  const [index, setIndex] = useState(() => indexOfSlug(state.slug) ?? 0);
+  const [seenSlug, setSeenSlug] = useState(state.slug);
+  const carouselBoxRef = useRef<HTMLDivElement>(null);
+
+  // Adjusting state while rendering: the provider's choice moved, so the shelf follows it.
+  if (state.slug !== seenSlug) {
+    setSeenSlug(state.slug);
+    const next = indexOfSlug(state.slug);
+    if (next !== null) setIndex(next);
+  }
+
+  // The carousel keeps its slides to itself; the active one carries data-active.
+  useLayoutEffect(() => {
+    if (!activeSlideRef) return;
+    activeSlideRef.current =
+      carouselBoxRef.current?.querySelector<HTMLElement>(".dcc-slide[data-active]") ?? null;
+  }, [index, activeSlideRef]);
+
+  const release = cascadeReleases[index];
+
+  return (
+    <div
+      className={cn(
+        "relative flex h-full flex-col justify-center md:block",
+        "[--shelf-h:clamp(340px,calc(100dvh-68px-17rem),480px)] md:[--shelf-h:calc(100dvh-68px)]",
+        "[--shelf-disc:clamp(220px,62vw,420px)] md:[--shelf-disc:clamp(170px,min(50vmin,38vw),420px)]",
+      )}
+    >
+      <div
+        ref={carouselBoxRef}
+        className="bg-[radial-gradient(ellipse_62%_50%_at_50%_52%,var(--color-surface-2),var(--color-background))]"
+      >
+        <DiscCascadeCarousel
+          items={items}
+          height="var(--shelf-h)"
+          discSize="var(--shelf-disc)"
+          loop
+          autoplay={0}
+          index={index}
+          onIndexChange={setIndex}
+          onSelect={(_, i) => select(cascadeReleases[i].slug)}
+          brand=""
+          nav={[]}
+          indexLabel="Усі релізи"
+          details={false}
+          reviews={false}
+          frame={false}
+          hint=""
+          background="transparent"
+          color="#FAFAFA"
+          serif={display}
+          sans={sans}
+          display={display}
+          fontHref={null}
+          ariaLabel="Нові релізи"
+        />
+      </div>
+
+      <div className="pointer-events-none px-5 pt-6 pb-10 md:absolute md:top-24 md:left-10 md:w-[min(26rem,46%)] md:p-0">
+        <div key={release.slug} className="animate-in duration-200 ease-(--ease-out) fade-in">
+          <p className="font-mono text-xs tracking-[0.14em] text-subtle uppercase">Нові релізи</p>
+          <h1
+            className={cn(
+              "mt-3 font-display leading-[1.05] font-bold tracking-[-0.02em] break-normal hyphens-none text-balance",
+              titleSize(release.title),
+            )}
+          >
+            {release.title}
+          </h1>
+          <p className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-[13px] text-muted">
+            {release.artist ? (
+              <>
+                <span>{release.artist}</span>
+                <Rule />
+              </>
+            ) : null}
+            <span>Вініл</span>
+            {release.priceUah !== undefined ? (
+              <>
+                <Rule />
+                <span>{formatPrice(release.priceUah)}</span>
+              </>
+            ) : null}
+          </p>
+          <div className="pointer-events-auto mt-6 flex w-fit flex-wrap gap-3">
+            <Button onClick={() => select(release.slug)}>Поставити платівку</Button>
+            <a
+              href={release.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({ variant: "secondary" })}
+            >
+              Детальніше
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
