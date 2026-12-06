@@ -4,7 +4,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { usePlayback } from "@/components/playback/playback-provider";
 import { cn } from "@/lib/utils";
 import { FlyingVinyl } from "./flying-vinyl";
-import { measureFlight, type FlightSpec } from "./measure-flight";
+import type { FlightSpec } from "./flight-geometry";
+import { measureFlight, warnFlight } from "./measure-flight";
 import { NowPlayingAnnouncer, PlayerView } from "./player-view";
 import { ShelfView } from "./shelf-view";
 import "./stage-motion.css";
@@ -13,11 +14,26 @@ const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 /** The longest the player's layers take to leave (the cross-fade under reduced motion is shorter). */
 const LEAVE_MS = 300;
+/** The stage is "on screen" for the Escape key when this share of its visible height is in the viewport. */
+const ESCAPE_MIN_VISIBLE = 0.4;
+
 /** Slightly longer than that, so the collapse can never wait for an event that did not come. */
 const COLLAPSE_FALLBACK_MS = LEAVE_MS + 150;
 /** The way in is over about now (the record lands at 800 ms; a cross-fade takes 200). */
 const SETTLE_MS = 840;
 const SETTLE_REDUCED_MS = 220;
+
+/**
+ * How much of the stage is in the viewport, as a share of the smaller of its height and the
+ * viewport's (a stage taller than the screen can never show all of itself).
+ */
+function stageShare(stage: HTMLElement): number {
+  const rect = stage.getBoundingClientRect();
+  const height = Math.min(rect.height, window.innerHeight);
+  if (height <= 0) return 0;
+  const shown = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0);
+  return Math.max(0, shown) / height;
+}
 
 /**
  * The hero: the shelf and the player in one place. Both views are always mounted and stacked
@@ -71,7 +87,13 @@ export function HeroStage() {
       const stage = stageRef.current;
       const slide = activeSlideRef.current;
       const disc = discRef.current;
-      if (!stage || !slide || !disc || !release || window.matchMedia(REDUCED_MOTION).matches) return;
+      if (window.matchMedia(REDUCED_MOTION).matches || !release) return;
+      if (!stage || !slide || !disc) {
+        warnFlight(
+          `no flight: ${[!slide && "active slide", !disc && "platter (discRef)"].filter(Boolean).join(" and ")} not found`,
+        );
+        return;
+      }
       // The shelf follows a record chosen elsewhere with a delay: fly only from the record's own slide.
       if (!slide.getAttribute("aria-label")?.endsWith(`: ${release.title}`)) return;
       const spec = measureFlight(stage, slide, disc);
@@ -79,8 +101,16 @@ export function HeroStage() {
       return;
     }
 
+    // Back with the top of the stage scrolled away: bring it into view, so the visitor lands on
+    // the shelf and the page does not seem to jump when the tall player view collapses.
+    const stage = stageRef.current;
+    if (stage && stage.getBoundingClientRect().top < 0) {
+      const reduced = window.matchMedia(REDUCED_MOTION).matches;
+      stage.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+    }
+
     const active = document.activeElement;
-    if (!active || active === document.body || stageRef.current?.contains(active)) {
+    if (!active || active === document.body || stage?.contains(active)) {
       activeSlideRef.current?.focus({ preventScroll: true });
     }
   }, [state.view, release]);
@@ -96,14 +126,16 @@ export function HeroStage() {
     };
   }, [flight, landed]);
 
-  // The way in has settled: focus moves to the play key (unless focus went somewhere else).
+  // The way in has settled: focus moves to the play key, unless the visitor has moved focus
+  // somewhere since the choice (focus is then on the body or still where the choice left it).
   useEffect(() => {
     if (!inPlayer) return;
     const reduced = window.matchMedia(REDUCED_MOTION).matches;
+    const atChoice = document.activeElement;
     const id = window.setTimeout(
       () => {
         const active = document.activeElement;
-        if (!active || active === document.body || stageRef.current?.contains(active)) {
+        if (!active || active === document.body || active === atChoice) {
           playKeyRef.current?.focus({ preventScroll: true });
         }
       },
@@ -113,13 +145,19 @@ export function HeroStage() {
   }, [inPlayer]);
 
   // Escape takes the record off. Focus is usually on the body during the flight (the shelf is
-  // inert from the first moment), so the key is read on the document.
+  // inert from the first moment), so the key is read on the document. A key pressed on the
+  // body counts only while the stage is meaningfully on screen: Escape on a page scrolled down
+  // to the FAQ must not stop the music. A key pressed inside the stage always counts.
   useEffect(() => {
     if (!inPlayer) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
+      const stage = stageRef.current;
       const target = e.target;
-      if (target === document.body || (target instanceof Node && stageRef.current?.contains(target))) {
+      if (!stage) return;
+      if (target instanceof Node && stage.contains(target)) {
+        back();
+      } else if (target === document.body && stageShare(stage) >= ESCAPE_MIN_VISIBLE) {
         back();
       }
     };

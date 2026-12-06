@@ -23,9 +23,15 @@ function indexOfSlug(slug: string | null): number | null {
   return i === -1 ? null : i;
 }
 
-/** The longest titles must stay within two lines of the text block. */
+/**
+ * The longest titles must stay within two lines of the text block. From xl up the size also
+ * follows the screen's height (the smaller size at 800 px and below, the larger at 920 px and
+ * above), because on a short screen the previous record rises close under the buttons.
+ */
 function titleSize(title: string): string {
-  return title.length <= 14 ? "text-4xl xl:text-5xl" : "text-3xl xl:text-4xl";
+  return title.length <= 14
+    ? "text-4xl xl:[font-size:clamp(2.25rem,calc(2.25rem+(100dvh-800px)*0.1),3rem)]"
+    : "text-3xl xl:[font-size:clamp(1.875rem,calc(1.875rem+(100dvh-800px)*0.05),2.25rem)]";
 }
 
 function Rule() {
@@ -68,8 +74,12 @@ export function ShelfView({ activeSlideRef }: ShelfViewProps) {
     <div
       className={cn(
         "relative flex grow flex-col justify-center lg:block",
+        // From lg the text sits over the cascade. On a short screen the records sit lower by
+        // --shelf-shift (see stage-motion.css; nothing on a tall screen) and are limited by the
+        // height as well as the width, so the previous record never reaches the buttons.
+        "lg:[--shelf-shift:clamp(0px,calc((960px-100dvh)*0.53),72px)]",
         "[--shelf-h:clamp(340px,calc(100dvh-68px-17rem),520px)] lg:[--shelf-h:calc(100dvh-68px)]",
-        "[--shelf-disc:clamp(220px,62vw,340px)] lg:[--shelf-disc:clamp(170px,min(50vmin,38vw),420px)]",
+        "[--shelf-disc:clamp(220px,62vw,340px)] lg:[--shelf-disc:clamp(170px,min(50vmin,38vw,calc(var(--shelf-h)*0.8)),420px)]",
       )}
     >
       <div ref={carouselBoxRef} className="relative">
