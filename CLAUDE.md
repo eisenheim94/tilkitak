@@ -10,7 +10,15 @@
 
 ## Команди
 
-Заповнюється після розгортання проєкту (задача 1 плану).
+Менеджер пакетів pnpm, Node 22.
+
+- `pnpm dev`: dev-сервер на `http://localhost:3210` (порт зафіксований у скрипті).
+- `pnpm build`: продакшн-збірка.
+- `pnpm lint`: ESLint.
+- `pnpm typecheck`: `tsc --noEmit`.
+- `pnpm test`: Vitest (`vitest run`), тести лежать поруч із кодом у `src/**/*.test.ts`.
+- `pnpm shots <шлях> [--name <назва>] [--widths 390,768,1440] [--click <css-селектор>]... [--wait <мс>] [--viewport-only]`: скріншоти через Playwright. Потрібен запущений `pnpm dev`. Наприклад, `pnpm shots /dev/tokens --name tokens`. Якщо Playwright просить браузер, якого немає, `pnpm exec playwright install chromium`.
+- shadcn: `pnpm dlx shadcn@4.24.1 add <компонент>`. Бібліотека іконок у `components.json` вже `phosphor`.
 
 ## Правила
 

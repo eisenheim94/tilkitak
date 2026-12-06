@@ -1,0 +1,143 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --font-display: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-heading: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  --radius-4xl: var(--radius);
+}
+
+:root {
+  /* Brand tokens, dark theme only */
+  --background: #101010;
+  --surface: #1b1b1b;
+  --surface-2: #202020;
+  --line: #3e3e3e;
+  --foreground: #fafafa;
+  --muted: #bcbcbc;
+  --subtle: #808080;
+  --accent: #ff4733;
+
+  --spectrum: linear-gradient(
+    90deg,
+    #97afca 0%,
+    #4100f7 16.8%,
+    #19146f 30%,
+    #1a1414 41.5%,
+    #341715 48%,
+    #ff4733 62%,
+    #ff712d 70%,
+    #f6ec32 86.5%,
+    #9af0e0 100%
+  );
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  /* shadcn variables mapped onto the brand tokens */
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface);
+  --popover-foreground: var(--foreground);
+  --primary: #fafafa;
+  --primary-foreground: #101010;
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--foreground);
+  --muted-foreground: var(--muted);
+  --accent-foreground: #101010;
+  --destructive: #ff4733;
+  --border: var(--line);
+  --input: var(--line);
+  --ring: #fafafa;
+  --chart-1: #97afca;
+  --chart-2: #4100f7;
+  --chart-3: #ff712d;
+  --chart-4: #f6ec32;
+  --chart-5: #9af0e0;
+  --radius: 0;
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: #fafafa;
+  --sidebar-primary-foreground: #101010;
+  --sidebar-accent: var(--surface-2);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--line);
+  --sidebar-ring: #fafafa;
+
+  color-scheme: dark;
+}
+
+@utility bg-spectrum {
+  background-image: var(--spectrum);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+
+  /* Focus ring: a 2 px light outline, then a two-tone spectrum ring.
+     A box-shadow cannot hold a gradient, so two offset rings in the
+     spectrum's end colours overlap to read as one blended ring. */
+  :focus-visible {
+    outline: 2px solid #fafafa;
+    outline-offset: 2px;
+    box-shadow:
+      0 0 0 4px #101010,
+      -1px -1px 0 6px #9af0e0,
+      1px 1px 0 6px #4100f7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
