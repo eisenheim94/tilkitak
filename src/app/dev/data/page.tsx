@@ -15,13 +15,11 @@ function cropStyle(p: Product): CSSProperties {
   };
 }
 
-const PANEL = 200;
-
-function Circle({ p, size }: { p: Product; size: number }) {
+function Circle({ p }: { p: Product }) {
   return (
     <div
-      className="relative shrink-0 overflow-hidden bg-[#0c0c0c]"
-      style={{ width: size, height: size, borderRadius: "50%" }}
+      className="relative size-full overflow-hidden bg-[#0c0c0c]"
+      style={{ borderRadius: "50%" }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- same plain img as the record face */}
       <img
@@ -44,33 +42,32 @@ export default function DataPreviewPage() {
       </p>
       <div className="grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-2">
         {cascadeReleases.map((p) => (
-          <section key={p.slug} data-slug={p.slug} className="border-t border-line pt-4">
+          <section key={p.slug} data-slug={p.slug} className="min-w-0 border-t border-line pt-4">
             <h2 className="mb-1 text-sm text-muted">
               {p.artist ? `${p.artist}: ${p.title}` : p.title}
             </h2>
-            <p className="mb-3 font-mono text-xs text-subtle">
+            <p className="mb-3 break-words font-mono text-xs text-subtle">
               {p.slug} / {p.coverWidth}x{p.coverHeight} / focus{" "}
               {p.labelFocus
                 ? `${p.labelFocus.x} ${p.labelFocus.y} ${p.labelFocus.scale}`
                 : "default"}
             </p>
-            <div className="flex items-start gap-4">
-              {/* eslint-disable-next-line @next/next/no-img-element -- dev preview of the raw file */}
-              <img
-                src={p.cover}
-                alt=""
-                width={PANEL}
-                height={PANEL}
-                className="shrink-0"
-                style={{ width: PANEL, height: PANEL }}
-              />
-              <div
-                className="relative grid shrink-0 place-items-center bg-[#0c0c0c]"
-                style={{ width: PANEL, height: PANEL, borderRadius: "50%" }}
-              >
-                <Circle p={p} size={PANEL * 0.46} />
+            <div className="grid grid-cols-3 gap-3 sm:gap-4">
+              <div className="aspect-square min-w-0">
+                {/* eslint-disable-next-line @next/next/no-img-element -- dev preview of the raw file */}
+                <img src={p.cover} alt="" className="size-full" />
               </div>
-              <Circle p={p} size={PANEL} />
+              <div
+                className="grid aspect-square min-w-0 place-items-center bg-[#0c0c0c]"
+                style={{ borderRadius: "50%" }}
+              >
+                <div className="aspect-square w-[46%]">
+                  <Circle p={p} />
+                </div>
+              </div>
+              <div className="aspect-square min-w-0">
+                <Circle p={p} />
+              </div>
             </div>
           </section>
         ))}

@@ -20,6 +20,8 @@ export type SpotifySource =
 export interface SiteTrack {
   pos: string;
   title: string;
+  /** Disc heading as written on the page, for releases that list several discs. */
+  disc?: string;
 }
 
 export interface Product {
@@ -32,6 +34,8 @@ export interface Product {
   title: string;
   badges: Badge[];
   priceUah?: number;
+  /** Set when the chosen variant shows «Тираж продано» on the live site; absent otherwise. */
+  soldOut?: true;
   /** For example "1xLP, Limited Edition, Hand Numbered, 180g". */
   edition?: string;
   /** Colour name as written on the site. */
