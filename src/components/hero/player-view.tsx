@@ -36,11 +36,13 @@ function StagePlayer({
   size,
   discRef,
   playKeyRef,
+  shadowRef,
   wellEmpty,
 }: {
   size: number;
   discRef?: RefObject<HTMLDivElement | null>;
   playKeyRef?: RefObject<HTMLDivElement | null>;
+  shadowRef?: RefObject<HTMLDivElement | null>;
   wellEmpty?: boolean;
 }) {
   const { state, release, lcdMessage, canPrev, canNext, togglePlay, next, prev, back } =
@@ -60,6 +62,7 @@ function StagePlayer({
       showNextKey={canNext}
       discRef={discRef}
       playKeyRef={playKeyRef}
+      shadowRef={shadowRef}
       wellEmpty={wellEmpty}
       disc={
         release ? (
@@ -85,12 +88,14 @@ interface PlayerViewProps {
   discRef?: RefObject<HTMLDivElement | null>;
   /** The play key, which gets focus when the way in has settled. */
   playKeyRef?: RefObject<HTMLDivElement | null>;
+  /** The record's shadow in the well, which the flight fades in. */
+  shadowRef?: RefObject<HTMLDivElement | null>;
   /** The record is on its way from the shelf: keep the well empty. */
   wellEmpty?: boolean;
 }
 
 /** The record player on the left, the release panel on the right (one column below lg). */
-export function PlayerView({ discRef, playKeyRef, wellEmpty }: PlayerViewProps) {
+export function PlayerView({ discRef, playKeyRef, shadowRef, wellEmpty }: PlayerViewProps) {
   const { release, back } = usePlayback();
   const columnRef = useRef<HTMLDivElement>(null);
   const size = usePlayerSize(columnRef);
@@ -107,7 +112,13 @@ export function PlayerView({ discRef, playKeyRef, wellEmpty }: PlayerViewProps) 
 
       <div className="container-page grid items-center gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)] lg:gap-12">
         <div ref={columnRef} className="st-player flex min-w-0 justify-center">
-          <StagePlayer size={size} discRef={discRef} playKeyRef={playKeyRef} wellEmpty={wellEmpty} />
+          <StagePlayer
+            size={size}
+            discRef={discRef}
+            playKeyRef={playKeyRef}
+            shadowRef={shadowRef}
+            wellEmpty={wellEmpty}
+          />
         </div>
         <ReleasePanel release={release} />
       </div>

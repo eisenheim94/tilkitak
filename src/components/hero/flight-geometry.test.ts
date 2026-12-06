@@ -4,6 +4,7 @@ import {
   applyLayerOffset,
   flightFrames,
   frameTransform,
+  lightFrames,
   IDENTITY,
   multiply,
   placeFromChain,
@@ -147,5 +148,29 @@ describe("frameTransform", () => {
   it("centres a circle of the given size on the placement and fills the matrix per pixel of the circle", () => {
     const text = frameTransform({ cx: 300, cy: 200, ux: 150, uy: 0, vx: 0, vy: 75 }, 300, 12.5);
     expect(text).toBe("translate(150.00px, 50.00px) matrix(0.50000, 0.00000, 0.00000, 0.25000, 0, 0) rotate(12.50deg)");
+  });
+});
+
+describe("lightFrames", () => {
+  const spec: FlightSpec = {
+    from: { cx: 0, cy: 0, ux: 100, uy: 0, vx: 0, vy: 100 },
+    to: { cx: 50, cy: 50, ux: 80, uy: 0, vx: 0, vy: 40 },
+    fromAngle: 350,
+    toAngle: 10,
+    fromOpacity: 1,
+  };
+  const angleIn = (transform: string) => Number(/rotate\((-?[\d.]+)deg\)\s*$/.exec(transform)?.[1]);
+
+  it("fades the shelf's light out and the platter's light in", () => {
+    const { sheen, glare } = lightFrames(spec);
+    expect(sheen.map((k) => k.opacity)).toEqual([1, 0]);
+    expect(glare.map((k) => k.opacity)).toEqual([0, 1]);
+  });
+
+  it("turns the platter's light against the label, so it stays still in the plane at both ends", () => {
+    const { start, end } = flightFrames(spec);
+    const { glare } = lightFrames(spec);
+    expect(angleIn(glare[0].transform) + angleIn(start)).toBe(0);
+    expect(angleIn(glare[1].transform) + angleIn(end)).toBe(0);
   });
 });

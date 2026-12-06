@@ -110,6 +110,9 @@
   transition:
     transform 700ms var(--ease-out) 100ms,
     opacity 700ms var(--ease-out) 100ms;
+  /* Stays on its own layer when the slide-in ends, which is the moment the record lands: without
+     it the browser repaints the whole player then, and it shifts by a fraction of a pixel. */
+  will-change: transform;
 }
 /* The panel items follow one after another: --i is the item's place in the panel. */
 .hero-stage[data-view="player"] .st-item {

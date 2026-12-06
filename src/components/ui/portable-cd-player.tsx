@@ -2,7 +2,9 @@
 
 import * as React from "react";
 
-import { VINYL_FIELD_MASK } from "@/components/vinyl/vinyl-face";
+import { PLATTER_GLARE } from "@/components/vinyl/vinyl-face";
+
+import { isSpinBusy, stepSpin } from "./platter-spin";
 
 type Mode = "stop" | "play" | "pause";
 
@@ -21,7 +23,11 @@ type Mode = "stop" | "play" | "pause";
  *   `lidOpen` prop moves it, and the key that opened it in the reference is now the eject key.
  *   The volume knob is decorative and hidden from assistive tech.
  * - `wellEmpty` hides the record and its shadow while keeping them mounted (for a flying copy of
- *   the record to land in the well).
+ *   the record to land in the well): opacity 0, and the record takes no clicks or focus.
+ *   Meanwhile the platter keeps still at its angle, so the copy lands exactly on the record, which
+ *   then starts from rest. The player itself only shows or hides the two; the copy fades them in
+ *   over its last moments through `discRef` and `shadowRef`. The platter's motion is `stepSpin`
+ *   (platter-spin.ts).
  * - `showPrevKey` / `showNextKey` remove a key and close the gap. `discRef` (a fixed wrapper
  *   around the spinning record) and `playKeyRef` expose the platter and the play key.
  * - The LCD shows `lcdMessage` (blinking) or the track number and mm:ss. Under
@@ -74,7 +80,9 @@ export interface PortableCdPlayerProps {
   discRef?: React.Ref<HTMLDivElement>;
   /** The play key element. */
   playKeyRef?: React.Ref<HTMLDivElement>;
-  /** Hide the record and its drop shadow (`visibility: hidden`, they stay mounted, so `discRef` keeps its rect) and leave the well empty. */
+  /** The record's blurred shadow on the well floor (hidden while `wellEmpty`), for a flying copy to fade in. */
+  shadowRef?: React.Ref<HTMLDivElement>;
+  /** Hide the record and its drop shadow (opacity 0; they stay mounted, so `discRef` keeps its rect, and the record takes no clicks or focus) and leave the well empty. */
   wellEmpty?: boolean;
   onPlayPause?: () => void;
   onNext?: () => void;
@@ -267,6 +275,7 @@ export function PortableCdPlayer({
   showNextKey = true,
   discRef,
   playKeyRef,
+  shadowRef,
   wellEmpty = false,
   onPlayPause,
   onNext,
@@ -308,9 +317,10 @@ export function PortableCdPlayer({
 
   const reduced = React.useSyncExternalStore(subscribeReduced, getReduced, () => false);
 
-  const live = React.useRef({ mode, degPerSec, clickSound, reduced });
-  React.useEffect(() => {
-    live.current = { mode, degPerSec, clickSound, reduced };
+  const live = React.useRef({ mode, degPerSec, clickSound, reduced, wellEmpty });
+  // Before paint, so the next frame of the loop already sees an emptied well and holds the platter.
+  React.useLayoutEffect(() => {
+    live.current = { mode, degPerSec, clickSound, reduced, wellEmpty };
   });
 
   /* ------------------------------ sound ------------------------------ */
@@ -360,16 +370,13 @@ export function PortableCdPlayer({
       const dt = Math.min(0.05, (now - last) / 1000);
       lastRef.current = now;
       const L = live.current;
-      const target = L.mode === "play" && !L.reduced ? 1 : 0;
-      const rate = target > omegaRef.current ? 1.9 : 1.3;
-      omegaRef.current += (target - omegaRef.current) * Math.min(1, dt * rate * 2);
-      if (Math.abs(target - omegaRef.current) < 0.003 || L.reduced) omegaRef.current = target;
-
-      angleRef.current = (angleRef.current + omegaRef.current * L.degPerSec * dt) % 360;
+      const input = { playing: L.mode === "play", reduced: L.reduced, held: L.wellEmpty, degPerSec: L.degPerSec };
+      const next = stepSpin({ angle: angleRef.current, omega: omegaRef.current }, input, dt);
+      angleRef.current = next.angle;
+      omegaRef.current = next.omega;
       if (spinRef.current) spinRef.current.style.transform = spinTransform(angleRef.current);
 
-      const busy = target > 0 || omegaRef.current > 0;
-      if (busy && visibleRef.current) {
+      if (isSpinBusy(next, input) && visibleRef.current) {
         rafRef.current = requestAnimationFrame(frame);
       } else {
         rafRef.current = null;
@@ -384,7 +391,7 @@ export function PortableCdPlayer({
 
   React.useEffect(() => {
     ensureLoop();
-  }, [mode, reduced, ensureLoop]);
+  }, [mode, reduced, wellEmpty, ensureLoop]);
 
   // The spinning element always starts at the current angle. The parent's discRef is on the fixed wrapper.
   const setSpinNode = React.useCallback(
@@ -808,6 +815,7 @@ export function PortableCdPlayer({
           {hasDisc && (
             <>
               <div
+                ref={shadowRef}
                 style={{
                   ...ABS,
                   left: CX - R_DISC,
@@ -818,14 +826,16 @@ export function PortableCdPlayer({
                   background: "rgba(0,0,0,.6)",
                   filter: "blur(6px)",
                   transform: `translate3d(7px, 10px, ${FLOOR_Z + 0.4}px)`,
-                  visibility: wellEmpty ? "hidden" : undefined,
+                  // Shown or hidden at once: a flying copy fades it in (see `shadowRef`). Opacity, not
+                  // visibility, so that fade can run while the well is still empty.
+                  opacity: wellEmpty ? 0 : 1,
                 }}
               />
               {/* The wrapper does not rotate: it is the button, the focus ring and the stable rect for discRef. */}
               <div
                 ref={setDiscNode}
                 role="button"
-                tabIndex={lidOpen ? 0 : -1}
+                tabIndex={lidOpen && !wellEmpty ? 0 : -1}
                 aria-hidden={lidOpen ? undefined : true}
                 aria-label={playing ? "Пауза" : "Грати платівку"}
                 onClick={() => pressDisc()}
@@ -841,7 +851,9 @@ export function PortableCdPlayer({
                   borderRadius: "50%",
                   cursor: "pointer",
                   transform: `translateZ(${DISC_Z}px)`,
-                  visibility: wellEmpty ? "hidden" : undefined,
+                  // Opacity, not visibility, so a flying copy can fade the record in under itself.
+                  opacity: wellEmpty ? 0 : 1,
+                  pointerEvents: wellEmpty ? "none" : undefined,
                 }}
               >
                 <div
@@ -872,19 +884,7 @@ export function PortableCdPlayer({
                   />
                 </div>
                 {/* white-only glare on the grooved field; the light does not turn with the record */}
-                <div
-                  aria-hidden="true"
-                  style={{
-                    ...ABS,
-                    inset: 0,
-                    borderRadius: "50%",
-                    pointerEvents: "none",
-                    background:
-                      "conic-gradient(from 305deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,.16) 9deg, rgba(255,255,255,0) 24deg, rgba(255,255,255,0) 180deg, rgba(255,255,255,.1) 189deg, rgba(255,255,255,0) 204deg)",
-                    WebkitMaskImage: VINYL_FIELD_MASK,
-                    maskImage: VINYL_FIELD_MASK,
-                  }}
-                />
+                <div aria-hidden="true" style={PLATTER_GLARE} />
               </div>
             </>
           )}

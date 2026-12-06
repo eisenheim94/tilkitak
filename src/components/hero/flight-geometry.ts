@@ -217,11 +217,39 @@ export function frameTransform(p: Placement, size: number, angle: number): strin
   );
 }
 
+/** The label's angle at both ends of the flight: it takes the short way round to the platter's angle. */
+function flightAngles(spec: FlightSpec): { start: number; end: number } {
+  return { start: spec.toAngle + shortAngle(spec.fromAngle - spec.toAngle), end: spec.toAngle };
+}
+
 /** The start and end transforms of a flight; the label takes the short way round to the platter's angle. */
 export function flightFrames(spec: FlightSpec): { start: string; end: string } {
   const size = copySize(spec);
+  const angle = flightAngles(spec);
   return {
-    start: frameTransform(spec.from, size, spec.toAngle + shortAngle(spec.fromAngle - spec.toAngle)),
-    end: frameTransform(spec.to, size, spec.toAngle),
+    start: frameTransform(spec.from, size, angle.start),
+    end: frameTransform(spec.to, size, angle.end),
+  };
+}
+
+/**
+ * The light on the copy, which changes over the flight from the shelf's to the platter's. On the
+ * shelf the light is fixed to the record (VinylFace's sheen, at full strength there); in the well
+ * it is fixed to the platter and the record turns under it. The sheen fades out; the platter's
+ * light fades in and turns against the label, with the flight's timing, so it keeps still in the
+ * record's plane and matches the real record when the copy lands.
+ */
+export function lightFrames(spec: FlightSpec): {
+  sheen: { opacity: number }[];
+  glare: { opacity: number; transform: string }[];
+} {
+  const angle = flightAngles(spec);
+  const against = (deg: number) => `rotate(${(-deg).toFixed(2)}deg)`;
+  return {
+    sheen: [{ opacity: 1 }, { opacity: 0 }],
+    glare: [
+      { opacity: 0, transform: against(angle.start) },
+      { opacity: 1, transform: against(angle.end) },
+    ],
   };
 }

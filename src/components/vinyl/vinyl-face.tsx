@@ -58,10 +58,25 @@ const bands: CSSProperties = {
 // Two opposite soft glares, like light across a pressed record.
 const GLARE =
   "conic-gradient(from 25deg, transparent 0deg, rgba(255,255,255,.13) 8deg, rgba(255,255,255,.28) 20deg, rgba(255,255,255,.13) 34deg, transparent 58deg, transparent 180deg, rgba(255,255,255,.07) 189deg, rgba(255,255,255,.14) 200deg, rgba(255,255,255,.07) 214deg, transparent 238deg, transparent 360deg)";
-const sheenLayer: CSSProperties = {
+/** The sheen layer: light fixed to the record, so it turns when the record turns. Fills the record's box. */
+export const VINYL_SHEEN: CSSProperties = {
   ...fill,
   mixBlendMode: "screen",
   background: GLARE,
+  WebkitMaskImage: FIELD_MASK,
+  maskImage: FIELD_MASK,
+};
+
+/**
+ * Light on a record lying in the player's well: white only, on the grooved field. It belongs to
+ * the platter, not to the record, so the record turns under it. Fills the record's box. The player
+ * draws it over the spinning record, and the flying copy fades it in on its way to the well.
+ */
+export const PLATTER_GLARE: CSSProperties = {
+  ...fill,
+  pointerEvents: "none",
+  background:
+    "conic-gradient(from 305deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,.16) 9deg, rgba(255,255,255,0) 24deg, rgba(255,255,255,0) 180deg, rgba(255,255,255,.1) 189deg, rgba(255,255,255,0) 204deg)",
   WebkitMaskImage: FIELD_MASK,
   maskImage: FIELD_MASK,
 };
@@ -117,7 +132,7 @@ export function VinylFace({
       <span aria-hidden="true" style={grooves} />
       <span aria-hidden="true" style={bands} />
       <span aria-hidden="true" style={rim} />
-      {sheen ? <span aria-hidden="true" style={{ ...sheenLayer, opacity: sheenOpacity }} /> : null}
+      {sheen ? <span aria-hidden="true" style={{ ...VINYL_SHEEN, opacity: sheenOpacity }} /> : null}
       <span style={labelBox}>
         <Image
           src={cover}

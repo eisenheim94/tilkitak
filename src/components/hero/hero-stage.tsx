@@ -65,6 +65,7 @@ export function HeroStage() {
   const activeSlideRef = useRef<HTMLElement | null>(null);
   const discRef = useRef<HTMLDivElement | null>(null);
   const playKeyRef = useRef<HTMLDivElement | null>(null);
+  const shadowRef = useRef<HTMLDivElement | null>(null);
 
   // The flight: its measured ends, and whether the copy has reached the well.
   const [flight, setFlight] = useState<FlightSpec | null>(null);
@@ -203,6 +204,7 @@ export function HeroStage() {
         <PlayerView
           discRef={discRef}
           playKeyRef={playKeyRef}
+          shadowRef={shadowRef}
           // While the copy is on its way, the real record and its shadow stay in the well but unseen.
           wellEmpty={flight !== null && !landed}
         />
@@ -213,6 +215,8 @@ export function HeroStage() {
           spec={flight}
           cover={release.cover}
           labelFocus={release.labelFocus}
+          shadowRef={shadowRef}
+          discRef={discRef}
           onLand={land}
           onDone={finish}
         />
