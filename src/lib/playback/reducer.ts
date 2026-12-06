@@ -1,0 +1,180 @@
+import type { SoundMode } from "@/data/types";
+import type { Command, PlaybackEvent, PlaybackState } from "./types";
+
+export const initialState: PlaybackState = {
+  view: "shelf",
+  slug: null,
+  engine: "loading",
+  declaredMode: "silent",
+  uri: null,
+  loaded: false,
+  status: "idle",
+  trackUris: [],
+  silentTrackCount: 0,
+  playingUri: null,
+  trackIndex: null,
+  positionMs: 0,
+  durationMs: 0,
+  positionAt: 0,
+};
+
+/** Spotify being unavailable turns every release into a silent one. */
+export function effectiveMode(s: PlaybackState): SoundMode {
+  return s.engine === "unavailable" ? "silent" : s.declaredMode;
+}
+
+export function elapsedMs(s: PlaybackState, now: number): number {
+  const raw = s.status === "playing" ? s.positionMs + (now - s.positionAt) : s.positionMs;
+  const nonNegative = Math.max(0, raw);
+  return s.durationMs > 0 ? Math.min(nonNegative, s.durationMs) : nonNegative;
+}
+
+const SILENT_PREV_RESTART_MS = 3000;
+
+function isActive(s: PlaybackState): boolean {
+  return s.status === "playing" || s.status === "paused";
+}
+
+export function commandsFor(s: PlaybackState, e: PlaybackEvent): Command[] {
+  const mode = effectiveMode(s);
+  switch (e.type) {
+    case "select": {
+      const nextMode: SoundMode = s.engine === "unavailable" ? "silent" : e.declaredMode;
+      if (nextMode === "silent") {
+        // A Spotify record may still be sounding when a silent one is picked.
+        const sounding = mode !== "silent" && (s.status === "playing" || s.status === "starting");
+        return sounding ? [{ type: "pause" }] : [];
+      }
+      if (s.engine === "ready" && e.uri) return [{ type: "load-and-play", uri: e.uri }];
+      return [];
+    }
+    case "back":
+      return mode !== "silent" && (s.status === "playing" || s.status === "starting") ? [{ type: "pause" }] : [];
+    case "play-pressed": {
+      if (mode === "silent") return [];
+      if (s.status === "playing") return [{ type: "pause" }];
+      if (s.status === "paused") return [{ type: "resume" }];
+      if ((s.status === "blocked" || s.status === "idle") && s.engine === "ready") {
+        if (!s.loaded) return s.uri ? [{ type: "load-and-play", uri: s.uri }] : [];
+        return [{ type: "resume" }];
+      }
+      return [];
+    }
+    case "next-pressed":
+      return mode !== "silent" && isActive(s) ? [{ type: "seek-end" }] : [];
+    case "prev-pressed":
+      return mode !== "silent" && isActive(s) ? [{ type: "restart" }] : [];
+    default:
+      return [];
+  }
+}
+
+export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
+  const mode = effectiveMode(s);
+  switch (e.type) {
+    case "engine-ready":
+      return s.engine === "ready" ? s : { ...s, engine: "ready" };
+
+    case "engine-unavailable": {
+      const next: PlaybackState = { ...s, engine: "unavailable" };
+      if (s.view === "player" && (s.status === "starting" || s.status === "blocked")) {
+        return {
+          ...next,
+          status: "paused",
+          positionMs: 0,
+          trackIndex: s.silentTrackCount > 0 ? 0 : null,
+        };
+      }
+      return next;
+    }
+
+    case "select": {
+      const base: PlaybackState = {
+        ...s,
+        view: "player",
+        slug: e.slug,
+        declaredMode: e.declaredMode,
+        uri: e.uri,
+        trackUris: e.trackUris,
+        silentTrackCount: e.silentTrackCount,
+        playingUri: null,
+        trackIndex: null,
+        positionMs: 0,
+        durationMs: 0,
+        positionAt: e.now,
+        loaded: false,
+      };
+      if (effectiveMode(base) === "silent") {
+        return { ...base, status: "playing", trackIndex: e.silentTrackCount > 0 ? 0 : null };
+      }
+      if (s.engine === "ready") return { ...base, status: "starting", loaded: true };
+      return { ...base, status: "blocked" };
+    }
+
+    case "back":
+      return {
+        ...s,
+        view: "shelf",
+        status: "idle",
+        positionMs: 0,
+        durationMs: 0,
+        positionAt: e.now,
+        playingUri: null,
+        trackIndex: null,
+      };
+
+    case "start-timeout":
+      return s.status === "starting" ? { ...s, status: "blocked" } : s;
+
+    case "spotify-update": {
+      if (s.view !== "player" || mode === "silent") return s;
+      const index = s.trackUris.indexOf(e.playingUri);
+      let status = s.status;
+      if (!e.isBuffering) {
+        if (!e.isPaused) status = "playing";
+        // A paused report is only the embed idling while we wait for it to start.
+        else if (s.status !== "starting" && s.status !== "blocked") status = "paused";
+      }
+      return {
+        ...s,
+        status,
+        playingUri: e.playingUri,
+        trackIndex: index === -1 ? null : index,
+        positionMs: e.positionMs,
+        durationMs: e.durationMs,
+        positionAt: e.now,
+      };
+    }
+
+    case "play-pressed": {
+      if (mode === "silent") {
+        if (s.status === "playing") {
+          return { ...s, status: "paused", positionMs: elapsedMs(s, e.now), positionAt: e.now };
+        }
+        if (s.status === "paused") return { ...s, status: "playing", positionAt: e.now };
+        return s;
+      }
+      if (s.status === "playing") {
+        return { ...s, status: "paused", positionMs: elapsedMs(s, e.now), positionAt: e.now };
+      }
+      if (s.status === "paused") return { ...s, status: "starting" };
+      if ((s.status === "blocked" || s.status === "idle") && s.engine === "ready") {
+        return { ...s, status: "starting", loaded: s.loaded || s.uri !== null };
+      }
+      return s;
+    }
+
+    case "next-pressed": {
+      if (mode !== "silent" || s.silentTrackCount === 0) return s;
+      const index = ((s.trackIndex ?? -1) + 1) % s.silentTrackCount;
+      return { ...s, trackIndex: index, positionMs: 0, positionAt: e.now };
+    }
+
+    case "prev-pressed": {
+      if (mode !== "silent" || s.silentTrackCount === 0) return s;
+      const current = s.trackIndex ?? 0;
+      const goPrevious = elapsedMs(s, e.now) < SILENT_PREV_RESTART_MS && current > 0;
+      return { ...s, trackIndex: goPrevious ? current - 1 : current, positionMs: 0, positionAt: e.now };
+    }
+  }
+}

@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+import type { PlaybackEvent, PlaybackState } from "./types";
+import { commandsFor, elapsedMs, initialState, reduce } from "./reducer";
+
+const ALBUM = { slug: "a", declaredMode: "album" as const, uri: "spotify:album:A", trackUris: ["spotify:track:1", "spotify:track:2"], silentTrackCount: 7 };
+const SILENT = { slug: "s", declaredMode: "silent" as const, uri: null, trackUris: [], silentTrackCount: 3 };
+const run = (s: PlaybackState, ...events: PlaybackEvent[]) => events.reduce(reduce, s);
+const ready = run(initialState, { type: "engine-ready" });
+const update = (o: Partial<Extract<PlaybackEvent, { type: "spotify-update" }>>): PlaybackEvent => ({
+  type: "spotify-update", isPaused: false, isBuffering: false, positionMs: 0, durationMs: 20000, playingUri: "spotify:track:1", now: 1000, ...o,
+});
+
+describe("select", () => {
+  it("starts an album release through Spotify", () => {
+    const e: PlaybackEvent = { type: "select", ...ALBUM, now: 0 };
+    expect(commandsFor(ready, e)).toEqual([{ type: "load-and-play", uri: "spotify:album:A" }]);
+    const s = reduce(ready, e);
+    expect(s).toMatchObject({ view: "player", slug: "a", status: "starting", loaded: true });
+  });
+  it("plays a release without Spotify silently from 00:00", () => {
+    const e: PlaybackEvent = { type: "select", ...SILENT, now: 500 };
+    expect(commandsFor(ready, e)).toEqual([]);
+    expect(reduce(ready, e)).toMatchObject({ status: "playing", trackIndex: 0, positionMs: 0, positionAt: 500 });
+  });
+  it("treats every release as silent when Spotify is unavailable", () => {
+    const down = run(initialState, { type: "engine-unavailable" });
+    const e: PlaybackEvent = { type: "select", ...ALBUM, now: 0 };
+    expect(commandsFor(down, e)).toEqual([]);
+    expect(reduce(down, e).status).toBe("playing");
+  });
+  it("waits when the engine is still loading, then loads on the next play press", () => {
+    const s = run(initialState, { type: "select", ...ALBUM, now: 0 });
+    expect(s).toMatchObject({ status: "blocked", loaded: false });
+    const s2 = reduce(s, { type: "engine-ready" });
+    const press: PlaybackEvent = { type: "play-pressed", now: 10 };
+    expect(commandsFor(s2, press)).toEqual([{ type: "load-and-play", uri: "spotify:album:A" }]);
+    expect(reduce(s2, press)).toMatchObject({ status: "starting", loaded: true });
+  });
+});
+
+describe("spotify updates", () => {
+  const starting = run(ready, { type: "select", ...ALBUM, now: 0 });
+  it("becomes playing and resolves the track index", () => {
+    const s = reduce(starting, update({ playingUri: "spotify:track:2", positionMs: 1500, now: 2000 }));
+    expect(s).toMatchObject({ status: "playing", trackIndex: 1, positionMs: 1500, positionAt: 2000, durationMs: 20000 });
+  });
+  it("hides the track number for a URI outside the album", () => {
+    expect(reduce(starting, update({ playingUri: "spotify:track:zzz" })).trackIndex).toBeNull();
+  });
+  it("ignores a stale paused update while starting", () => {
+    expect(reduce(starting, update({ isPaused: true })).status).toBe("starting");
+  });
+  it("keeps the status while buffering", () => {
+    expect(reduce(starting, update({ isBuffering: true })).status).toBe("starting");
+  });
+  it("follows playback started inside the embed", () => {
+    const paused = run(starting, update({}), { type: "play-pressed", now: 3000 });
+    expect(paused.status).toBe("paused");
+    expect(reduce(paused, update({ now: 4000 })).status).toBe("playing");
+    const blocked = run(starting, { type: "start-timeout" });
+    expect(reduce(blocked, update({})).status).toBe("playing");
+  });
+  it("ignores updates on the shelf and in silent mode", () => {
+    expect(reduce(ready, update({}))).toEqual(ready);
+    const silent = run(ready, { type: "select", ...SILENT, now: 0 });
+    expect(reduce(silent, update({}))).toEqual(silent);
+  });
+});
+
+describe("autoplay block", () => {
+  it("turns starting into blocked after the timeout, and resumes on the next press", () => {
+    const blocked = run(ready, { type: "select", ...ALBUM, now: 0 }, { type: "start-timeout" });
+    expect(blocked.status).toBe("blocked");
+    const press: PlaybackEvent = { type: "play-pressed", now: 5000 };
+    expect(commandsFor(blocked, press)).toEqual([{ type: "resume" }]);
+    expect(reduce(blocked, press).status).toBe("starting");
+  });
+  it("leaves a playing state alone when the timeout fires late", () => {
+    const playing = run(ready, { type: "select", ...ALBUM, now: 0 }, update({}));
+    expect(reduce(playing, { type: "start-timeout" }).status).toBe("playing");
+  });
+});
+
+describe("keys", () => {
+  const playing = run(ready, { type: "select", ...ALBUM, now: 0 }, update({ positionMs: 4000, now: 1000 }));
+  it("pauses optimistically and freezes the clock", () => {
+    const press: PlaybackEvent = { type: "play-pressed", now: 3000 };
+    expect(commandsFor(playing, press)).toEqual([{ type: "pause" }]);
+    const s = reduce(playing, press);
+    expect(s).toMatchObject({ status: "paused", positionMs: 6000 });
+    expect(elapsedMs(s, 9000)).toBe(6000);
+  });
+  it("maps next and prev to seek-end and restart", () => {
+    expect(commandsFor(playing, { type: "next-pressed", now: 0 })).toEqual([{ type: "seek-end" }]);
+    expect(commandsFor(playing, { type: "prev-pressed", now: 0 })).toEqual([{ type: "restart" }]);
+  });
+  it("steps through the site track list in silent mode", () => {
+    const s0 = run(ready, { type: "select", ...SILENT, now: 0 });
+    const s1 = reduce(s0, { type: "next-pressed", now: 5000 });
+    expect(s1).toMatchObject({ trackIndex: 1, positionMs: 0, positionAt: 5000 });
+    expect(run(s1, { type: "next-pressed", now: 6000 }, { type: "next-pressed", now: 7000 }).trackIndex).toBe(0);
+    expect(reduce(s1, { type: "prev-pressed", now: 6000 }).trackIndex).toBe(0);
+    expect(reduce(s1, { type: "prev-pressed", now: 9000 })).toMatchObject({ trackIndex: 1, positionMs: 0 });
+    expect(commandsFor(s0, { type: "next-pressed", now: 0 })).toEqual([]);
+  });
+  it("does nothing on skip keys when a silent release has no track list", () => {
+    const s = run(ready, { type: "select", ...SILENT, silentTrackCount: 0, now: 0 });
+    expect(s.trackIndex).toBeNull();
+    expect(reduce(s, { type: "next-pressed", now: 1 })).toEqual(s);
+  });
+});
+
+describe("back and quick switching", () => {
+  it("pauses Spotify and returns to the shelf", () => {
+    const playing = run(ready, { type: "select", ...ALBUM, now: 0 }, update({}));
+    const e: PlaybackEvent = { type: "back", now: 2000 };
+    expect(commandsFor(playing, e)).toEqual([{ type: "pause" }]);
+    expect(reduce(playing, e)).toMatchObject({ view: "shelf", status: "idle", slug: "a", playingUri: null, trackIndex: null, positionMs: 0 });
+  });
+  it("does not let a late update from the previous record leak into the next one", () => {
+    const B = { ...ALBUM, slug: "b", uri: "spotify:album:B", trackUris: ["spotify:track:9"] };
+    const s = run(ready,
+      { type: "select", ...ALBUM, now: 0 }, update({}),
+      { type: "back", now: 100 },
+      { type: "select", ...B, now: 200 },
+      update({ isPaused: true, playingUri: "spotify:track:1", now: 250 }));
+    expect(s).toMatchObject({ slug: "b", status: "starting", trackIndex: null });
+  });
+});
+
+describe("elapsedMs", () => {
+  const playing = run(ready, { type: "select", ...ALBUM, now: 0 }, update({ positionMs: 1000, durationMs: 20000, now: 1000 }));
+  it("interpolates while playing and never passes the duration", () => {
+    expect(elapsedMs(playing, 3500)).toBe(3500);
+    expect(elapsedMs(playing, 999999)).toBe(20000);
+    expect(elapsedMs(playing, 0)).toBe(0);
+  });
+  it("counts up without a cap in silent mode", () => {
+    const s = run(ready, { type: "select", ...SILENT, now: 0 });
+    expect(elapsedMs(s, 125000)).toBe(125000);
+  });
+});
