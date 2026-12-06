@@ -7,24 +7,24 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { Reveal } from "@/components/site/reveal";
 import { faq, links } from "@/data/site";
+import { nbspBeforeDash } from "@/lib/typography";
 import { parseAnswer } from "./faq-answer";
+import { sectionHeading, textLinkArrowClass, textLinkClass } from "./styles";
 
 export function Faq() {
   return (
-    <section
-      id="faq"
-      className="mx-auto w-full max-w-[1280px] px-6 py-24 md:px-10 lg:py-32"
-    >
-      <div className="grid gap-12 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16">
-        <h2 className="self-start font-display text-4xl leading-[1.02] tracking-[-0.03em] md:text-5xl lg:sticky lg:top-28">
+    <section id="faq" className="section-y">
+      <div className="container-page grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
+        <Reveal as="h2" className={`${sectionHeading} self-start lg:sticky lg:top-28`}>
           Часті питання
-        </h2>
-        <div>
+        </Reveal>
+        <Reveal delay={50}>
           <Accordion>
             {faq.map((item, i) => (
               <AccordionItem key={item.q} value={i}>
-                <AccordionTrigger>{item.q}</AccordionTrigger>
+                <AccordionTrigger className="text-pretty">{nbspBeforeDash(item.q)}</AccordionTrigger>
                 <AccordionContent className="max-w-[65ch] pb-8 leading-relaxed text-muted">
                   {parseAnswer(item.a).map((block, j) =>
                     block.kind === "ul" ? (
@@ -33,7 +33,7 @@ export function Faq() {
                         className="mb-4 list-disc space-y-2 pl-5 marker:text-subtle last:mb-0"
                       >
                         {block.items.map((li) => (
-                          <li key={li}>{li}</li>
+                          <li key={li}>{nbspBeforeDash(li)}</li>
                         ))}
                       </ul>
                     ) : (
@@ -41,7 +41,7 @@ export function Faq() {
                         key={j}
                         className={block.strong ? "font-medium text-foreground" : undefined}
                       >
-                        {block.text}
+                        {nbspBeforeDash(block.text)}
                       </p>
                     ),
                   )}
@@ -53,15 +53,12 @@ export function Faq() {
             href={links.faq}
             target="_blank"
             rel="noopener noreferrer"
-            className="group/link mt-10 inline-flex items-center gap-1.5 py-2 text-base font-medium underline underline-offset-4"
+            className={`${textLinkClass} mt-10`}
           >
             Дізнатись більше
-            <ArrowUpRightIcon
-              aria-hidden="true"
-              className="size-4 transition-[translate] duration-200 ease-[var(--ease-out)] group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5"
-            />
+            <ArrowUpRightIcon aria-hidden="true" className={textLinkArrowClass} />
           </a>
-        </div>
+        </Reveal>
       </div>
     </section>
   );

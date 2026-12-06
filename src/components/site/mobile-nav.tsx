@@ -14,7 +14,7 @@ export function MobileNav() {
       </SheetTrigger>
       <SheetContent side="right" showCloseButton={false} className="gap-0 border-line">
         <div className="flex h-[68px] shrink-0 items-center justify-between border-b border-line pr-2 pl-6">
-          <SheetTitle className="font-display text-[13px] leading-none font-normal tracking-[0.14em] text-foreground uppercase">
+          <SheetTitle className="font-display text-xl leading-none font-normal text-foreground">
             Меню
           </SheetTitle>
           <SheetClose className={iconLink} aria-label="Закрити">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import Image from "next/image";
 import { ArrowUpRightIcon, HeartIcon, PlayIcon } from "@phosphor-icons/react";
 import { usePlayback } from "@/components/playback/playback-provider";
@@ -30,6 +30,7 @@ function BadgeChip({ label }: { label: string }) {
 export function ProductCard({ product, className }: { product: Product; className?: string }) {
   const { select } = usePlayback();
   const [favorite, setFavorite] = useState(false);
+  const titleId = useId();
 
   // The scroll and select() share one click: select() has to run inside the user gesture.
   // Without a #stage element on the page (a preview route) the scroll is skipped.
@@ -75,10 +76,11 @@ export function ProductCard({ product, className }: { product: Product; classNam
           type="button"
           aria-pressed={favorite}
           aria-label="Обране"
+          aria-describedby={titleId}
           onClick={() => setFavorite((on) => !on)}
           className="group/heart absolute top-1 right-1 flex size-11 items-center justify-center text-foreground transition-[scale] duration-[160ms] ease-(--ease-out) active:scale-[0.97]"
         >
-          <span className="flex size-9 items-center justify-center bg-background/70">
+          <span className="flex size-9 items-center justify-center border border-line bg-surface/80">
             <HeartIcon aria-hidden weight={favorite ? "fill" : "regular"} className="size-5" />
           </span>
         </button>
@@ -86,7 +88,7 @@ export function ProductCard({ product, className }: { product: Product; classNam
 
       <div className="mt-4 flex flex-1 flex-col">
         <p className="min-h-4 text-xs text-muted">{product.artist}</p>
-        <h3 className="mt-1 font-display text-lg leading-tight break-normal hyphens-none">
+        <h3 id={titleId} className="mt-1 font-display text-lg leading-tight break-normal hyphens-none">
           <a
             href={product.url}
             target="_blank"

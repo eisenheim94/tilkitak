@@ -1,16 +1,16 @@
-import { CartProvider } from "@/components/playback/cart-provider";
 import { Footer } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { AddToCart } from "./add-to-cart";
 
+// The cart provider and the toaster come from the root layout.
 export default function ChromePreviewPage() {
   return (
-    <CartProvider>
+    <>
       <Header />
-      <main className="min-h-[150vh] px-5 py-10 md:px-8">
+      <main className="container-page min-h-[150vh] py-10">
         <AddToCart />
       </main>
       <Footer />
-    </CartProvider>
+    </>
   );
 }

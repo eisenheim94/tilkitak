@@ -69,57 +69,62 @@ export function NowPlayingBar() {
   };
 
   return (
-    <div
-      id="now-playing"
-      inert={!shown}
-      className={cn(
-        "fixed inset-x-0 bottom-0 z-(--z-now-playing) h-16 border-t border-line bg-surface",
-        "transition-[translate,opacity] duration-[250ms] ease-(--ease-out)",
-        // Slides in and out; under reduced motion it only fades.
-        !shown && "translate-y-full motion-reduce:translate-y-0 motion-reduce:opacity-0",
-      )}
-    >
-      {release ? (
-        <div className="mx-auto flex h-full max-w-[1600px] items-center gap-3 px-4 md:px-8">
-          <Image
-            src={release.cover}
-            alt=""
-            width={40}
-            height={40}
-            sizes="40px"
-            className="size-10 shrink-0 object-cover"
-          />
-          <p className="min-w-0 flex-1 truncate text-sm">
-            {release.artist ? (
-              <>
-                <span className="text-muted">{release.artist}</span>
-                <span aria-hidden="true" className="mx-2.5 inline-block h-3 w-px bg-line align-middle" />
-              </>
-            ) : null}
-            <span>{release.title}</span>
-          </p>
-          <Button
-            variant="secondary"
-            size="icon-lg"
-            aria-label={running ? "Пауза" : "Грати"}
-            onClick={togglePlay}
-          >
-            {running ? <PauseIcon aria-hidden weight="fill" /> : <PlayIcon aria-hidden weight="fill" />}
-          </Button>
-          {/* One action, two looks: a label from sm up, an arrow on a narrow screen. */}
-          <div className="hidden shrink-0 sm:block">
-            <Button variant="secondary" onClick={toPlayer}>
-              До програвача
+    <>
+      {/* The bar is fixed, so it would cover the footer's last line. While it shows, the
+          end of the document grows by the bar's height (h-16). Nothing above it moves. */}
+      <div aria-hidden="true" className={shown ? "h-16" : "h-0"} />
+      <div
+        id="now-playing"
+        inert={!shown}
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-(--z-now-playing) h-16 border-t border-line bg-surface",
+          "transition-[translate,opacity] duration-[250ms] ease-(--ease-out)",
+          // Slides in and out; under reduced motion it only fades.
+          !shown && "translate-y-full motion-reduce:translate-y-0 motion-reduce:opacity-0",
+        )}
+      >
+        {release ? (
+          <div className="container-page flex h-full items-center gap-3">
+            <Image
+              src={release.cover}
+              alt=""
+              width={40}
+              height={40}
+              sizes="40px"
+              className="size-10 shrink-0 object-cover"
+            />
+            <p className="min-w-0 flex-1 truncate text-sm">
+              {release.artist ? (
+                <>
+                  <span className="text-muted">{release.artist}</span>
+                  <span aria-hidden="true" className="mx-2.5 inline-block h-3 w-px bg-line align-middle" />
+                </>
+              ) : null}
+              <span>{release.title}</span>
+            </p>
+            <Button
+              variant="secondary"
+              size="icon-lg"
+              aria-label={running ? "Пауза" : "Грати"}
+              onClick={togglePlay}
+            >
+              {running ? <PauseIcon aria-hidden weight="fill" /> : <PlayIcon aria-hidden weight="fill" />}
             </Button>
+            {/* One action, two looks: a label from sm up, an arrow on a narrow screen. */}
+            <div className="hidden shrink-0 sm:block">
+              <Button variant="secondary" onClick={toPlayer}>
+                До програвача
+              </Button>
+            </div>
+            <div className="shrink-0 sm:hidden">
+              <Button variant="secondary" size="icon-lg" aria-label="До програвача" onClick={toPlayer}>
+                <ArrowUpIcon aria-hidden />
+              </Button>
+            </div>
           </div>
-          <div className="shrink-0 sm:hidden">
-            <Button variant="secondary" size="icon-lg" aria-label="До програвача" onClick={toPlayer}>
-              <ArrowUpIcon aria-hidden />
-            </Button>
-          </div>
-        </div>
-      ) : null}
-      {release && active ? <ProgressLine /> : null}
-    </div>
+        ) : null}
+        {release && active ? <ProgressLine /> : null}
+      </div>
+    </>
   );
 }

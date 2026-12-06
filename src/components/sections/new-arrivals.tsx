@@ -8,11 +8,12 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { products } from "@/data/products";
 import { links } from "@/data/site";
 import { cn } from "@/lib/utils";
+import { sectionHeading } from "./styles";
 
-// Same inline padding as the page container (max-w-7xl, px-5 / px-8), so the first card lines up
-// with the heading while the row itself runs to the edge of the screen.
-const ROW_INSET = "px-5 md:px-8 xl:px-[calc((100%-80rem)/2+2rem)]";
-const ROW_SCROLL_INSET = "scroll-pl-5 md:scroll-pl-8 xl:scroll-pl-[calc((100%-80rem)/2+2rem)]";
+// The row starts on the page container's left edge (--page-gutter), so the first card lines up
+// with the heading, and runs to the edge of the screen on the right.
+const ROW_INSET = "pl-(--page-gutter) pr-(--page-pad)";
+const ROW_SCROLL_INSET = "scroll-pl-(--page-gutter)";
 
 export function NewArrivals() {
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -55,9 +56,9 @@ export function NewArrivals() {
   }
 
   return (
-    <section className="py-24 md:py-32">
-      <div className="mx-auto flex max-w-7xl items-end justify-between gap-6 px-5 md:px-8">
-        <Reveal as="h2" className="font-display text-3xl md:text-5xl">
+    <section className="section-y">
+      <div className="container-page flex items-end justify-between gap-6">
+        <Reveal as="h2" className={sectionHeading}>
           Усі новинки
         </Reveal>
         <div className="hidden gap-2 md:flex">
@@ -66,7 +67,7 @@ export function NewArrivals() {
             size="icon-lg"
             aria-label="Попередні"
             aria-disabled={atStart}
-            className="aria-disabled:opacity-50"
+            className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
             onClick={() => !atStart && scrollRow(-1)}
           >
             <CaretLeftIcon aria-hidden />
@@ -76,7 +77,7 @@ export function NewArrivals() {
             size="icon-lg"
             aria-label="Наступні"
             aria-disabled={atEnd}
-            className="aria-disabled:opacity-50"
+            className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
             onClick={() => !atEnd && scrollRow(1)}
           >
             <CaretRightIcon aria-hidden />
@@ -102,7 +103,7 @@ export function NewArrivals() {
         </div>
       </Reveal>
 
-      <div className="mx-auto mt-10 max-w-7xl px-5 md:mt-14 md:px-8">
+      <div className="container-page mt-10 md:mt-14">
         <Reveal>
           <a
             href={links.newReleases}

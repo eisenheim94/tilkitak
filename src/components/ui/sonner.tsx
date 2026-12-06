@@ -1,6 +1,7 @@
 "use client"
 
 import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { Z } from "@/lib/z"
 import { CheckCircleIcon, InfoIcon, WarningIcon, XCircleIcon, SpinnerIcon } from "@phosphor-icons/react"
 
 const Toaster = ({ ...props }: ToasterProps) => {
@@ -31,9 +32,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
+          zIndex: Z.toast,
         } as React.CSSProperties
       }
       toastOptions={{
+        // sonner's own stylesheet draws a soft shadow on every toast; the page has none.
+        style: { boxShadow: "none" },
         classNames: {
           toast: "cn-toast",
         },

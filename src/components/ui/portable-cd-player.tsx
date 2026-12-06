@@ -17,8 +17,9 @@ type Mode = "stop" | "play" | "pause";
  *   round, clipped element with a small spindle cap. The silver base, the printed label and
  *   the clamp hub are gone, and so is every "digital audio" / CD text. Without `disc` the
  *   well shows the laser sled.
- * - The scene transform is constant: no pointer tilt. The lid is not interactive and
- *   `lidOpen` alone drives it. The volume knob is decorative and hidden from assistive tech.
+ * - The scene transform is constant: no pointer tilt. The lid is not interactive: only the
+ *   `lidOpen` prop moves it, and the key that opened it in the reference is now the eject key.
+ *   The volume knob is decorative and hidden from assistive tech.
  * - `showPrevKey` / `showNextKey` remove a key and close the gap. `discRef` (a fixed wrapper
  *   around the spinning record) and `playKeyRef` expose the platter and the play key.
  * - The LCD shows `lcdMessage` (blinking) or the track number and mm:ss. Under
@@ -47,7 +48,7 @@ export interface PortableCdPlayerProps {
   modelName?: string;
   /** Rendered width in px (the player scales to fit smaller screens). */
   size?: number;
-  /** Lid position. Changing it animates the hinge. */
+  /** Lid position, set by the parent only (the lid itself does not react to clicks). Changing it animates the hinge, or swaps it at once under reduced motion. While it is false the disc cannot be focused and is hidden from assistive tech. */
   lidOpen?: boolean;
   /** Synthesised key click sound. */
   clickSound?: boolean;
@@ -227,11 +228,11 @@ function KeyIcon({ kind, color }: { kind: string; color: string }) {
 
 const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
 function subscribeReduced(onChange: () => void) {
-  const mq = window.matchMedia(REDUCED_QUERY);
-  mq.addEventListener("change", onChange);
-  return () => mq.removeEventListener("change", onChange);
+  const mq = window.matchMedia?.(REDUCED_QUERY);
+  mq?.addEventListener("change", onChange);
+  return () => mq?.removeEventListener("change", onChange);
 }
-const getReduced = () => window.matchMedia(REDUCED_QUERY).matches;
+const getReduced = () => window.matchMedia?.(REDUCED_QUERY).matches ?? false;
 
 const spinTransform = (deg: number) => `rotateZ(${deg.toFixed(2)}deg)`;
 

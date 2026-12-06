@@ -4,6 +4,7 @@ import { Reveal } from "@/components/site/reveal";
 import { buttonVariants } from "@/components/ui/button";
 import { LIVE, formats, links } from "@/data/site";
 import { cn } from "@/lib/utils";
+import { sectionHeading } from "./styles";
 
 interface Tile {
   cell: string;
@@ -46,9 +47,9 @@ const TILES: Record<string, Tile> = {
 
 export function Formats() {
   return (
-    <section className="py-24 md:py-32">
-      <div className="mx-auto max-w-7xl px-5 md:px-8">
-        <Reveal as="h2" className="font-display text-3xl md:text-5xl">
+    <section className="section-y">
+      <div className="container-page">
+        <Reveal as="h2" className={sectionHeading}>
           Каталог товарів
         </Reveal>
 

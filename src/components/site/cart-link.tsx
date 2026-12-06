@@ -22,7 +22,7 @@ export function CartLink() {
       {count > 0 && (
         <span
           id={badgeId}
-          className="absolute top-1 left-[34px] flex h-4 min-w-4 items-center justify-center bg-foreground px-1 font-mono text-[10px] leading-none font-medium text-background"
+          className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center bg-foreground px-1 font-mono text-[10px] leading-none font-medium text-background"
         >
           {count}
         </span>

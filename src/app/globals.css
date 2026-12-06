@@ -79,6 +79,14 @@
     #9af0e0 100%
   );
 
+  /* One page container: the header, the footer and every section take their inline
+     padding from --page-pad and stop at --page-max. --page-gutter is the left edge of
+     that container measured from the viewport edge, for full-bleed rows (the shelf of
+     new arrivals, the services image) that must still start on the same line. */
+  --page-pad: 1.25rem;
+  --page-max: 1440px;
+  --page-gutter: max(var(--page-pad), calc((100% - var(--page-max)) / 2 + var(--page-pad)));
+
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
@@ -126,6 +134,34 @@
 
 @utility bg-spectrum {
   background-image: var(--spectrum);
+}
+
+/* The single page width: mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12. */
+@utility container-page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: var(--page-max);
+  padding-inline: var(--page-pad);
+}
+
+/* Vertical rhythm: every section owns this padding on both sides, so two neighbours
+   are 80 px apart on a phone and 128 px apart from md up. */
+@utility section-y {
+  padding-block: 2.5rem;
+  @media (min-width: 48rem) {
+    padding-block: 4rem;
+  }
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --page-pad: 2rem;
+  }
+}
+@media (min-width: 64rem) {
+  :root {
+    --page-pad: 3rem;
+  }
 }
 
 @layer base {

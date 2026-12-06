@@ -5,35 +5,42 @@ import { externalProps, iconLink, textLink } from "./styles";
 
 // Intrinsic sizes of the files in public/site, so the images reserve their box before loading.
 // The filter pulls each mark into the palette: Visa as a flat light silhouette,
-// Mastercard in grey tones so its two circles and their overlap stay distinct.
+// Mastercard in two light greys (grayscale, low contrast, lifted) so both circles stay light
+// and their overlap stays visible; a plain invert leaves the right circle dark.
 const PAYMENT_SIZE: Record<string, { width: number; height: number; filter: string }> = {
   Visa: { width: 1920, height: 620, filter: "brightness-0 invert" },
-  Mastercard: { width: 1000, height: 618, filter: "grayscale brightness-[1.7]" },
+  Mastercard: { width: 1000, height: 618, filter: "grayscale contrast-50 brightness-[2.2]" },
 };
 
 export function Footer() {
   return (
-    <footer className="border-t border-line bg-background">
-      <div className="mx-auto max-w-[1600px] px-5 pt-16 pb-10 md:px-8 md:pt-24">
-        <div className="grid gap-12 md:grid-cols-3 md:gap-8">
-          {footer.groups.map((group, i) => (
-            <nav key={group.title} aria-labelledby={`footer-group-${i}`}>
-              <h2
-                id={`footer-group-${i}`}
-                className="mb-3 font-sans text-sm font-medium text-foreground"
-              >
-                {group.title}
-              </h2>
-              <ul className="flex flex-col">
-                {group.links.map((link) => (
-                  <li key={link.href}>
-                    <a href={link.href} {...externalProps} className={`${textLink} text-sm`}>
-                      {link.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
+    <footer className="bg-background">
+      <div className="container-page pt-16 pb-10 md:pt-24">
+        {/* The groups sit on the same two columns as the services, FAQ and newsletter rows
+            (5fr and 6fr from lg up); below lg the wrapper vanishes and they share three columns. */}
+        <div className="grid gap-12 md:grid-cols-3 md:gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
+          {[footer.groups.slice(0, 1), footer.groups.slice(1)].map((groups, column) => (
+            <div key={column} className="contents lg:grid lg:grid-cols-2 lg:gap-8">
+              {groups.map((group, i) => {
+                const id = `footer-group-${column === 0 ? i : i + 1}`;
+                return (
+                  <nav key={group.title} aria-labelledby={id}>
+                    <h2 id={id} className="mb-3 font-sans text-sm font-medium text-foreground">
+                      {group.title}
+                    </h2>
+                    <ul className="flex flex-col">
+                      {group.links.map((link) => (
+                        <li key={link.href}>
+                          <a href={link.href} {...externalProps} className={`${textLink} text-sm`}>
+                            {link.label}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </nav>
+                );
+              })}
+            </div>
           ))}
         </div>
 

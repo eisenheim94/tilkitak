@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { newsletter } from "@/data/site";
+import { Reveal } from "@/components/site/reveal";
 import { isValidEmail } from "./email";
 
 type Status = "idle" | "submitting" | "success";
@@ -50,17 +51,15 @@ export function Newsletter() {
   }
 
   const submitting = status === "submitting";
-
+  // The form reserves a 32 px line for the error text, so the bottom padding is 32 px shorter
+  // than the top one: the air around the content then looks even.
   return (
-    <section
-      id="newsletter"
-      className="border-y border-line bg-surface py-16 lg:py-20"
-    >
-      <div className="mx-auto grid w-full max-w-[1280px] items-center gap-8 px-6 md:px-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
-        <h2 className="font-display text-3xl leading-[1.05] tracking-[-0.03em] text-balance md:text-4xl">
+    <section id="newsletter" className="mt-10 bg-surface pt-16 pb-8 md:mt-16 md:pt-24 md:pb-16">
+      <div className="container-page grid items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
+        <Reveal as="h2" className="font-display text-3xl leading-[1.05] tracking-[-0.03em] text-balance md:text-4xl">
           {newsletter.heading}
-        </h2>
-        <div className="flex min-h-[7rem] flex-col justify-center">
+        </Reveal>
+        <Reveal delay={50} className="flex min-h-[7rem] flex-col justify-center">
           {status === "success" ? null : (
             <form noValidate onSubmit={onSubmit}>
               <Label htmlFor={inputId} className="mb-3">
@@ -101,7 +100,7 @@ export function Newsletter() {
           <p ref={statusRef} tabIndex={-1} role="status" className="text-lg font-medium">
             {status === "success" ? SUCCESS_TEXT : null}
           </p>
-        </div>
+        </Reveal>
       </div>
     </section>
   );

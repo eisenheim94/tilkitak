@@ -1,11 +1,10 @@
 "use client";
 
-import { CartProvider, useCart } from "@/components/playback/cart-provider";
-import { PlaybackProvider, usePlayback } from "@/components/playback/playback-provider";
+import { useCart } from "@/components/playback/cart-provider";
+import { usePlayback } from "@/components/playback/playback-provider";
 import { SpotifyEmbedSlot } from "@/components/playback/spotify-embed-slot";
 import { useElapsedMs } from "@/components/playback/use-elapsed";
 import { Button } from "@/components/ui/button";
-import { Toaster } from "@/components/ui/sonner";
 import { cascadeReleases } from "@/data/products";
 
 function Harness() {
@@ -39,11 +38,6 @@ function Harness() {
 
 export default function PlaybackPreviewPage() {
   return (
-    <PlaybackProvider>
-      <CartProvider>
-        <Harness />
-        <Toaster />
-      </CartProvider>
-    </PlaybackProvider>
+    <Harness />
   );
 }

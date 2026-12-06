@@ -10,7 +10,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "shots": "node scripts/shots.mjs"
+    "shots": "node scripts/shots.mjs",
+    "check:sound": "node scripts/check-sound.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

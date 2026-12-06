@@ -24,17 +24,16 @@ import { feedWheel, initialWheelGesture } from "@/components/ui/wheel-step"
  */
 
 /**
- * Disc Cascade Carousel — a film catalogue told in discs. Each title is a
- * printed disc on a slanted line that climbs out of the page toward you: the
- * one in the middle is the chosen film, the ones before it shrink away down
- * to the left, the next one looms large and half off the top right. Moving
- * through them, the line slides, every disc rolls like a wheel and swings into
- * its new pose a moment behind, and an editorial credits block (title,
- * directors, year, cast) and two press quotes change over with it.
+ * Disc Cascade Carousel — a shelf of records. Each item is a disc on a slanted
+ * line that climbs out of the page toward you: the one in the middle is the
+ * chosen record, the ones before it shrink away down to the left, the next one
+ * looms large and half off the top right. Moving through them, the line slides,
+ * every disc rolls like a wheel and swings into its new pose a moment behind,
+ * and the optional text blocks (credits, quotes) change over with it.
  *
  * Built on the Tilt Cascade engine: one number, the position, chased by two
  * springs — a stiff one for the slide and a looser one for depth, turn and
- * roll. Drag, flick, sideways trackpad swipes, arrow keys, the Index menu and
+ * roll. Drag, flick, sideways trackpad swipes, arrow keys, the index menu and
  * the buttons all just move the target. Frames are written straight to the DOM
  * and stop when the springs settle.
  *
@@ -61,7 +60,7 @@ export type DiscReview = {
 export type DiscPattern = "sunburst" | "rings" | "halftone" | "horizon" | "stripes" | "eclipse" | "mosaic"
 
 export type DiscCascadeItem = {
-  /** The film's title: the big serif headline, and the disc print unless `label` says otherwise. */
+  /** The release title: the big serif headline, and the disc print unless `label` says otherwise. */
   title: string
   credits?: DiscCredit[]
   reviews?: DiscReview[]
@@ -625,11 +624,11 @@ export default function DiscCascadeCarousel({
   brand = "",
   nav = [],
   navActive = 0,
-  indexLabel = "Index",
+  indexLabel = "Усі релізи",
   details = true,
   reviews = true,
   controls = true,
-  hint = "Drag to browse",
+  hint = "Потягніть, щоб гортати",
   frame = true,
   color,
   background = "color-mix(in oklab, var(--color-foreground, #000) 5%, var(--color-background, #fff))",
@@ -641,7 +640,7 @@ export default function DiscCascadeCarousel({
   defaultIndex = 2,
   onIndexChange,
   onSelect,
-  ariaLabel = "Film catalogue",
+  ariaLabel = "Каскад платівок",
   className = "",
 }: DiscCascadeCarouselProps) {
   const n = items.length
