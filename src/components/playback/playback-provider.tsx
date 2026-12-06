@@ -19,6 +19,7 @@ import {
   type SpotifyIFrameApi,
 } from "@/lib/playback/spotify-api";
 import {
+  ENGINE_TIMEOUT_MS,
   START_TIMEOUT_MS,
   type Command,
   type PlaybackEvent,
@@ -58,6 +59,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const apiRef = useRef<SpotifyIFrameApi | null>(null);
   const hostRef = useRef<HTMLElement | null>(null);
   const timerRef = useRef<number | null>(null);
+  const engineTimerRef = useRef<number | null>(null);
+  const engineDeadRef = useRef(false);
   const sendRef = useRef<(e: PlaybackEvent) => void>(() => {});
 
   const clearStartTimer = useCallback(() => {
@@ -77,6 +80,9 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
             case "load-and-play":
               controller.loadUri(c.uri);
               controller.play();
+              break;
+            case "load":
+              controller.loadUri(c.uri);
               break;
             case "pause":
               controller.pause();
@@ -126,22 +132,28 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const createController = useCallback(() => {
     const api = apiRef.current;
     const host = hostRef.current;
-    if (!api || !host || controllerRef.current) return;
-    const first = cascadeReleases.find((p) => p.spotify)?.spotify;
+    if (!api || !host || controllerRef.current || engineDeadRef.current) return;
+    const first = cascadeReleases.find((p) => p.spotify?.type === "album")?.spotify;
     if (!first) return;
     api.createController(
       host,
       { uri: first.uri, width: "100%", height: EMBED_HEIGHT },
       (controller) => {
-        if (hostRef.current !== host) {
+        if (hostRef.current !== host || engineDeadRef.current) {
           controller.destroy();
           return;
         }
         controllerRef.current = controller;
-        controller.addListener("ready", () => sendRef.current({ type: "engine-ready" }));
+        controller.addListener("ready", () => {
+          if (engineTimerRef.current !== null) {
+            window.clearTimeout(engineTimerRef.current);
+            engineTimerRef.current = null;
+          }
+          sendRef.current({ type: "engine-ready" });
+        });
         controller.addListener("playback_update", (e) => {
           const d = e.data;
-          if (!d.isPaused) clearStartTimer();
+          if (!d.isPaused && !d.isBuffering) clearStartTimer();
           sendRef.current({
             type: "spotify-update",
             isPaused: d.isPaused,
@@ -172,6 +184,19 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    engineDeadRef.current = false;
+    // One deadline for the whole start: script load and first ready together.
+    engineTimerRef.current = window.setTimeout(() => {
+      engineTimerRef.current = null;
+      engineDeadRef.current = true;
+      try {
+        controllerRef.current?.destroy();
+      } catch {
+        // The embed is being given up on anyway.
+      }
+      controllerRef.current = null;
+      sendRef.current({ type: "engine-unavailable" });
+    }, ENGINE_TIMEOUT_MS);
     loadSpotifyIframeApi().then(
       (api) => {
         if (cancelled) return;
@@ -179,11 +204,21 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         createController();
       },
       () => {
-        if (!cancelled) sendRef.current({ type: "engine-unavailable" });
+        if (cancelled) return;
+        engineDeadRef.current = true;
+        if (engineTimerRef.current !== null) {
+          window.clearTimeout(engineTimerRef.current);
+          engineTimerRef.current = null;
+        }
+        sendRef.current({ type: "engine-unavailable" });
       },
     );
     return () => {
       cancelled = true;
+      if (engineTimerRef.current !== null) {
+        window.clearTimeout(engineTimerRef.current);
+        engineTimerRef.current = null;
+      }
       clearStartTimer();
     };
   }, [createController, clearStartTimer]);

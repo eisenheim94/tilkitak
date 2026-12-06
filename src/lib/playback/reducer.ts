@@ -12,6 +12,7 @@ export const initialState: PlaybackState = {
   trackUris: [],
   silentTrackCount: 0,
   playingUri: null,
+  staleUri: null,
   trackIndex: null,
   positionMs: 0,
   durationMs: 0,
@@ -31,6 +32,14 @@ export function elapsedMs(s: PlaybackState, now: number): number {
 
 const SILENT_PREV_RESTART_MS = 3000;
 
+/**
+ * A record picked while the engine was loading has not been handed to the embed
+ * yet; when the embed becomes ready it is loaded (without playing).
+ */
+function needsLoad(s: PlaybackState): boolean {
+  return s.view === "player" && !s.loaded && s.uri !== null && effectiveMode(s) !== "silent";
+}
+
 function isActive(s: PlaybackState): boolean {
   return s.status === "playing" || s.status === "paused";
 }
@@ -38,6 +47,8 @@ function isActive(s: PlaybackState): boolean {
 export function commandsFor(s: PlaybackState, e: PlaybackEvent): Command[] {
   const mode = effectiveMode(s);
   switch (e.type) {
+    case "engine-ready":
+      return s.engine === "unavailable" || !needsLoad(s) || !s.uri ? [] : [{ type: "load", uri: s.uri }];
     case "select": {
       const nextMode: SoundMode = s.engine === "unavailable" ? "silent" : e.declaredMode;
       if (nextMode === "silent") {
@@ -72,8 +83,12 @@ export function commandsFor(s: PlaybackState, e: PlaybackEvent): Command[] {
 export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
   const mode = effectiveMode(s);
   switch (e.type) {
-    case "engine-ready":
-      return s.engine === "ready" ? s : { ...s, engine: "ready" };
+    case "engine-ready": {
+      // A late ready must not turn a silent record back into a Spotify one.
+      if (s.engine === "unavailable") return s;
+      const loaded = s.loaded || needsLoad(s);
+      return s.engine === "ready" && loaded === s.loaded ? s : { ...s, engine: "ready", loaded };
+    }
 
     case "engine-unavailable": {
       const next: PlaybackState = { ...s, engine: "unavailable" };
@@ -89,8 +104,13 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
     }
 
     case "select": {
+      // Whatever still sounds from the previous record must not count for this one.
+      const previous = s.playingUri ?? s.staleUri;
+      const staleUri =
+        previous !== null && s.slug !== e.slug && !e.trackUris.includes(previous) ? previous : null;
       const base: PlaybackState = {
         ...s,
+        staleUri,
         view: "player",
         slug: e.slug,
         declaredMode: e.declaredMode,
@@ -120,6 +140,7 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
         durationMs: 0,
         positionAt: e.now,
         playingUri: null,
+        staleUri: s.playingUri ?? s.staleUri,
         trackIndex: null,
       };
 
@@ -128,6 +149,7 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
 
     case "spotify-update": {
       if (s.view !== "player" || mode === "silent") return s;
+      if (s.status === "starting" && e.playingUri === s.staleUri) return s;
       const index = s.trackUris.indexOf(e.playingUri);
       let status = s.status;
       if (!e.isBuffering) {
@@ -139,6 +161,7 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
         ...s,
         status,
         playingUri: e.playingUri,
+        staleUri: e.playingUri === s.staleUri ? s.staleUri : null,
         trackIndex: index === -1 ? null : index,
         positionMs: e.positionMs,
         durationMs: e.durationMs,

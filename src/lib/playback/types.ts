@@ -14,6 +14,8 @@ export interface PlaybackState {
   trackUris: string[]; // album mode only
   silentTrackCount: number; // length of the site track list, 0 if none
   playingUri: string | null;
+  /** URI that was sounding when this selection was made; updates carrying it are stale while starting. */
+  staleUri: string | null;
   trackIndex: number | null; // 0-based
   positionMs: number; // position sampled at positionAt
   durationMs: number; // 0 when unknown
@@ -33,6 +35,7 @@ export type PlaybackEvent =
 
 export type Command =
   | { type: "load-and-play"; uri: string }
+  | { type: "load"; uri: string }
   | { type: "pause" }
   | { type: "resume" }
   | { type: "seek-end" }

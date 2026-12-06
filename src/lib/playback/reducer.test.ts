@@ -31,10 +31,42 @@ describe("select", () => {
   it("waits when the engine is still loading, then loads on the next play press", () => {
     const s = run(initialState, { type: "select", ...ALBUM, now: 0 });
     expect(s).toMatchObject({ status: "blocked", loaded: false });
+    // When the engine becomes ready the record is handed to the embed without playing.
     const s2 = reduce(s, { type: "engine-ready" });
+    expect(s2).toMatchObject({ status: "blocked", loaded: true });
     const press: PlaybackEvent = { type: "play-pressed", now: 10 };
-    expect(commandsFor(s2, press)).toEqual([{ type: "load-and-play", uri: "spotify:album:A" }]);
+    expect(commandsFor(s2, press)).toEqual([{ type: "resume" }]);
     expect(reduce(s2, press)).toMatchObject({ status: "starting", loaded: true });
+  });
+  it("selecting a silent record while a Spotify record plays pauses Spotify", () => {
+    const playing = run(ready, { type: "select", ...ALBUM, now: 0 }, update({}));
+    const e: PlaybackEvent = { type: "select", ...SILENT, now: 2000 };
+    expect(commandsFor(playing, e)).toEqual([{ type: "pause" }]);
+    expect(reduce(playing, e)).toMatchObject({ slug: "s", status: "playing", trackIndex: 0 });
+  });
+});
+
+describe("engine", () => {
+  it("ignores a late ready once the engine is unavailable", () => {
+    const down = run(initialState, { type: "engine-unavailable" });
+    expect(reduce(down, { type: "engine-ready" })).toEqual(down);
+    const silentPlaying = run(down, { type: "select", ...ALBUM, now: 0 });
+    expect(reduce(silentPlaying, { type: "engine-ready" })).toEqual(silentPlaying);
+    expect(commandsFor(silentPlaying, { type: "engine-ready" })).toEqual([]);
+  });
+  it("loads a record picked during loading once the engine is ready, and only once", () => {
+    const waiting = run(initialState, { type: "select", ...ALBUM, now: 0 });
+    expect(commandsFor(waiting, { type: "engine-ready" })).toEqual([{ type: "load", uri: "spotify:album:A" }]);
+    const loaded = reduce(waiting, { type: "engine-ready" });
+    expect(loaded).toMatchObject({ engine: "ready", loaded: true, status: "blocked" });
+    // The embed fires ready again after every loadUri.
+    expect(commandsFor(loaded, { type: "engine-ready" })).toEqual([]);
+    expect(reduce(loaded, { type: "engine-ready" })).toEqual(loaded);
+  });
+  it("does not load anything for the shelf or a silent record", () => {
+    expect(commandsFor(initialState, { type: "engine-ready" })).toEqual([]);
+    const silent = run(initialState, { type: "select", ...SILENT, now: 0 });
+    expect(commandsFor(silent, { type: "engine-ready" })).toEqual([]);
   });
 });
 
@@ -59,6 +91,10 @@ describe("spotify updates", () => {
     expect(reduce(paused, update({ now: 4000 })).status).toBe("playing");
     const blocked = run(starting, { type: "start-timeout" });
     expect(reduce(blocked, update({})).status).toBe("playing");
+  });
+  it("keeps blocked when the embed only reports being paused", () => {
+    const blocked = run(starting, { type: "start-timeout" });
+    expect(reduce(blocked, update({ isPaused: true })).status).toBe("blocked");
   });
   it("ignores updates on the shelf and in silent mode", () => {
     expect(reduce(ready, update({}))).toEqual(ready);
@@ -125,6 +161,39 @@ describe("back and quick switching", () => {
       { type: "select", ...B, now: 200 },
       update({ isPaused: true, playingUri: "spotify:track:1", now: 250 }));
     expect(s).toMatchObject({ slug: "b", status: "starting", trackIndex: null });
+  });
+});
+
+describe("stale updates from the previous record", () => {
+  const B = { ...ALBUM, slug: "b", uri: "spotify:album:B", trackUris: ["spotify:track:9", "spotify:track:10"] };
+  const second = run(ready,
+    { type: "select", ...ALBUM, now: 0 }, update({}),
+    { type: "back", now: 100 },
+    { type: "select", ...B, now: 200 });
+  it("ignores a playing update carrying the previous record's track while starting", () => {
+    const s = reduce(second, update({ playingUri: "spotify:track:1", positionMs: 7000, now: 250 }));
+    expect(s).toMatchObject({ slug: "b", status: "starting", trackIndex: null, positionMs: 0 });
+  });
+  it("accepts the new record's own track and stops treating the old one as stale", () => {
+    const s = run(second,
+      update({ playingUri: "spotify:track:1", now: 250 }),
+      update({ playingUri: "spotify:track:9", now: 300 }));
+    expect(s).toMatchObject({ status: "playing", trackIndex: 0, staleUri: null });
+  });
+  it("also works when switching records without going back", () => {
+    const s = run(ready,
+      { type: "select", ...ALBUM, now: 0 }, update({}),
+      { type: "select", ...B, now: 200 },
+      update({ playingUri: "spotify:track:1", now: 250 }));
+    expect(s).toMatchObject({ slug: "b", status: "starting", trackIndex: null });
+  });
+  it("does not stall when the same record is picked again", () => {
+    const s = run(ready,
+      { type: "select", ...ALBUM, now: 0 }, update({}),
+      { type: "back", now: 100 },
+      { type: "select", ...ALBUM, now: 200 },
+      update({ playingUri: "spotify:track:1", now: 300 }));
+    expect(s).toMatchObject({ status: "playing", trackIndex: 0 });
   });
 });
 
