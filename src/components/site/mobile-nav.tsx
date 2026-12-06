@@ -2,7 +2,7 @@
 
 import { ListIcon, XIcon } from "@phosphor-icons/react";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { account, footer, formats, nav } from "@/data/site";
+import { footer, formats, nav } from "@/data/site";
 import { SocialIcon, socialLabel } from "./social-icon";
 import { externalProps, iconLink, textLink } from "./styles";
 
@@ -43,15 +43,6 @@ export function MobileNav() {
               </a>
             ))}
           </nav>
-
-          <div className="flex flex-col border-t border-line py-4 sm:hidden">
-            <a href={account.favorites} {...externalProps} className={`${textLink} text-sm`}>
-              Обране
-            </a>
-            <a href={account.cabinet} {...externalProps} className={`${textLink} text-sm`}>
-              Кабінет
-            </a>
-          </div>
 
           <div className="mt-auto border-t border-line pt-4">
             <ul className="-ml-3 flex">

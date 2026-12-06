@@ -3,18 +3,24 @@ import { footer } from "@/data/site";
 import { SocialIcon, socialLabel } from "./social-icon";
 import { externalProps, iconLink, textLink } from "./styles";
 
-const PAYMENT_HEIGHT = 22;
+// Intrinsic sizes of the files in public/site, so the images reserve their box before loading.
+// The filter pulls each mark into the palette: Visa as a flat light silhouette,
+// Mastercard in grey tones so its two circles and their overlap stay distinct.
+const PAYMENT_SIZE: Record<string, { width: number; height: number; filter: string }> = {
+  Visa: { width: 1920, height: 620, filter: "brightness-0 invert" },
+  Mastercard: { width: 1000, height: 618, filter: "grayscale brightness-[1.7]" },
+};
 
 export function Footer() {
   return (
     <footer className="border-t border-line bg-background">
       <div className="mx-auto max-w-[1600px] px-5 pt-16 pb-10 md:px-8 md:pt-24">
         <div className="grid gap-12 md:grid-cols-3 md:gap-8">
-          {footer.groups.map((group) => (
-            <nav key={group.title} aria-labelledby={`footer-${group.title}`}>
+          {footer.groups.map((group, i) => (
+            <nav key={group.title} aria-labelledby={`footer-group-${i}`}>
               <h2
-                id={`footer-${group.title}`}
-                className="mb-3 font-display text-xs font-normal tracking-[0.16em] text-subtle uppercase"
+                id={`footer-group-${i}`}
+                className="mb-3 font-sans text-sm font-medium text-foreground"
               >
                 {group.title}
               </h2>
@@ -48,9 +54,9 @@ export function Footer() {
                 <Image
                   src={p.src}
                   alt={p.name}
-                  width={PAYMENT_HEIGHT * 3}
-                  height={PAYMENT_HEIGHT}
-                  className="h-[22px] w-auto"
+                  width={PAYMENT_SIZE[p.name].width}
+                  height={PAYMENT_SIZE[p.name].height}
+                  className={`h-[22px] w-auto opacity-70 ${PAYMENT_SIZE[p.name].filter}`}
                 />
               </li>
             ))}
