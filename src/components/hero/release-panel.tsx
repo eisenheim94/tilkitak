@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { useCart } from "@/components/playback/cart-provider";
 import { usePlayback } from "@/components/playback/playback-provider";
 import { SpotifyEmbedSlot } from "@/components/playback/spotify-embed-slot";
@@ -9,6 +10,9 @@ import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { releaseFacts } from "./release-facts";
 import { SilentTracklist } from "./silent-tracklist";
+
+/** A panel item travels in with the player; `i` is its place, which sets its delay. */
+const item = (i: number) => ({ "--i": i }) as CSSProperties;
 
 /**
  * The column next to the player. `release` is null only before the first record is chosen,
@@ -26,11 +30,11 @@ export function ReleasePanel({ release }: { release: Product | null }) {
       {release ? (
         <header className="flex flex-col gap-2">
           {release.artist ? (
-            <p className="font-sans text-sm text-muted">
+            <p style={item(0)} className="st-item font-sans text-sm text-muted">
               {release.artist}
             </p>
           ) : null}
-          <h2 className="font-display text-3xl leading-[1.05] font-bold tracking-[-0.02em] break-normal hyphens-none text-balance md:text-4xl">
+          <h2 style={item(1)} className="st-item font-display text-3xl leading-[1.05] font-bold tracking-[-0.02em] break-normal hyphens-none text-balance md:text-4xl">
             {release.title}
           </h2>
         </header>
@@ -41,7 +45,7 @@ export function ReleasePanel({ release }: { release: Product | null }) {
         (opacity 0, inert, taken out of the flow) and never hidden with display: none, which
         would stop the controller for the next record that has a Spotify source.
       */}
-      <div className="relative">
+      <div style={item(2)} className="st-item relative">
         <div
           inert={silent}
           className={cn(
@@ -55,7 +59,10 @@ export function ReleasePanel({ release }: { release: Product | null }) {
       </div>
 
       {rows.length > 0 ? (
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-8 gap-y-2 font-mono text-[13px]">
+        <dl
+          style={item(3)}
+          className="st-item grid grid-cols-[auto_minmax(0,1fr)] gap-x-8 gap-y-2 font-mono text-[13px]"
+        >
           {rows.map((row) => (
             <div key={row.label} className="contents">
               <dt className="text-subtle">{row.label}</dt>
@@ -66,11 +73,13 @@ export function ReleasePanel({ release }: { release: Product | null }) {
       ) : null}
 
       {release?.priceUah !== undefined ? (
-        <p className="font-mono text-xl">{formatPrice(release.priceUah)}</p>
+        <p style={item(4)} className="st-item font-mono text-xl">
+          {formatPrice(release.priceUah)}
+        </p>
       ) : null}
 
       {release ? (
-        <div className="flex flex-wrap items-center gap-3">
+        <div style={item(5)} className="st-item flex flex-wrap items-center gap-3">
           {release.soldOut ? (
             <p className="font-mono text-[13px] text-muted">Тираж продано</p>
           ) : (

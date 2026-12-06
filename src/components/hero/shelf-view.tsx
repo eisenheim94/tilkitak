@@ -25,7 +25,7 @@ function indexOfSlug(slug: string | null): number | null {
 
 /** The longest titles must stay within two lines of the text block. */
 function titleSize(title: string): string {
-  return title.length <= 14 ? "text-4xl lg:text-5xl" : "text-3xl lg:text-4xl";
+  return title.length <= 14 ? "text-4xl xl:text-5xl" : "text-3xl xl:text-4xl";
 }
 
 function Rule() {
@@ -67,42 +67,46 @@ export function ShelfView({ activeSlideRef }: ShelfViewProps) {
   return (
     <div
       className={cn(
-        "relative flex h-full flex-col justify-center lg:block",
+        "relative flex grow flex-col justify-center lg:block",
         "[--shelf-h:clamp(340px,calc(100dvh-68px-17rem),520px)] lg:[--shelf-h:calc(100dvh-68px)]",
         "[--shelf-disc:clamp(220px,62vw,340px)] lg:[--shelf-disc:clamp(170px,min(50vmin,38vw),420px)]",
       )}
     >
-      <div
-        ref={carouselBoxRef}
-        className="bg-[radial-gradient(ellipse_62%_50%_at_50%_52%,var(--color-surface-2),var(--color-background))]"
-      >
-        <DiscCascadeCarousel
-          items={items}
-          height="var(--shelf-h)"
-          discSize="var(--shelf-disc)"
-          loop
-          autoplay={0}
-          index={index}
-          onIndexChange={setIndex}
-          onSelect={(_, i) => select(cascadeReleases[i].slug)}
-          brand=""
-          nav={[]}
-          indexLabel="Усі релізи"
-          details={false}
-          reviews={false}
-          frame={false}
-          hint=""
-          background="transparent"
-          color="var(--color-foreground)"
-          serif={display}
-          sans={sans}
-          display={display}
-          fontHref={null}
-          ariaLabel="Каскад платівок"
+      <div ref={carouselBoxRef} className="relative">
+        {/* The light behind the cascade is its own layer, so it can travel at its own pace. */}
+        <div
+          aria-hidden="true"
+          className="st-light absolute inset-0 bg-[radial-gradient(ellipse_62%_50%_at_50%_52%,var(--color-surface-2),var(--color-background))]"
         />
+        <div className="st-cascade relative">
+          <DiscCascadeCarousel
+            items={items}
+            height="var(--shelf-h)"
+            discSize="var(--shelf-disc)"
+            loop
+            autoplay={0}
+            index={index}
+            onIndexChange={setIndex}
+            onSelect={(_, i) => select(cascadeReleases[i].slug)}
+            brand=""
+            nav={[]}
+            indexLabel="Усі релізи"
+            details={false}
+            reviews={false}
+            frame={false}
+            hint=""
+            background="transparent"
+            color="var(--color-foreground)"
+            serif={display}
+            sans={sans}
+            display={display}
+            fontHref={null}
+            ariaLabel="Каскад платівок"
+          />
+        </div>
       </div>
 
-      <div className="pointer-events-none px-5 pt-6 pb-10 lg:absolute lg:top-24 lg:left-10 lg:w-[min(26rem,46%)] lg:p-0">
+      <div className="st-text pointer-events-none px-5 pt-6 pb-10 lg:absolute lg:top-20 lg:left-10 xl:top-24 lg:w-[min(26rem,46%)] lg:p-0">
         <div key={release.slug} className="animate-in duration-200 ease-(--ease-out) fade-in">
           <p className="font-mono text-xs tracking-[0.14em] text-subtle uppercase">Нові релізи</p>
           <h1
