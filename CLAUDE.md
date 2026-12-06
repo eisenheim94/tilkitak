@@ -26,10 +26,13 @@
 - У нових рядках немає тире (em чи en). Тексти, взяті з чинного сайту дослівно, зберігають свою пунктуацію.
 - Одна темна тема. Кольори тільки з токенів у `src/app/globals.css`. Радіус 0 всюди, крім 3D-програвача та iframe Spotify.
 - Спектральний градієнт тільки на бейджах релізів, лінії прогресу та фокус-кільці. `#FF4733` тільки на програвачі й на помилках форми.
-- Анімуються лише `transform` і `opacity`. Без `transition: all`, без `ease-in`, без слухачів події scroll. `prefers-reduced-motion` прибирає рух.
+- Анімуються лише `transform` і `opacity`. Без `transition: all`, без `ease-in`, без слухачів події scroll. `prefers-reduced-motion` прибирає рух, а затухання лишає: у `globals.css` переходи властивості `transform` стають миттєвими, а `opacity` і кольори зберігають тривалість. Keyframe-анімації, що щось рухають, треба самим вимкнути через `motion-reduce:animate-none` або `@media (prefers-reduced-motion: no-preference)`.
+- Усі класи `hover:` і `group-hover:` працюють лише при `(hover: hover) and (pointer: fine)` (кастомний варіант у `globals.css`).
+- Стандартна палітра Tailwind вимкнена (`--color-*: initial`): компілюються тільки токени з `globals.css`, тож `bg-white` чи `bg-black` не існують.
+- Токени `accent` (`#FF4733`) і `muted` (`#BCBCBC`) не мають значення shadcn (там це фони). Після кожного `shadcn add` перевірити новий компонент на класи `bg-accent`, `bg-muted`, `text-muted-foreground`.
 - Іконки тільки з `@phosphor-icons/react`.
 - Кожен елемент керування щось робить. Мертвих кнопок немає.
-- z-index тільки з `src/lib/z.ts`.
+- z-index тільки з `src/lib/z.ts`. У CSS це змінні `--z-*` у `globals.css` (`z-(--z-overlay)`), тест `src/lib/z.test.ts` стежить, щоб вони збігалися з `Z`.
 - Перед тим як писати код для Next, читати відповідну сторінку в `node_modules/next/dist/docs/`.
 - У комітах, коментарях і файлах немає жодних згадок про ШІ чи асистентів.
 

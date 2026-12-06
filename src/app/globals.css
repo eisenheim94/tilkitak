@@ -4,7 +4,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Every hover: and group-hover: class obeys (hover: hover) and (pointer: fine). */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
+  /* Drop Tailwind's default palette: only the brand tokens below compile. */
+  --color-*: initial;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
@@ -70,6 +82,15 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
+  /* z-index scale. The source is src/lib/z.ts: change both together
+     (src/lib/z.test.ts fails when they drift). Use z-(--z-overlay) etc. */
+  --z-base: 0;
+  --z-stage: 10;
+  --z-header: 40;
+  --z-now-playing: 45;
+  --z-overlay: 50;
+  --z-toast: 60;
+
   /* shadcn variables mapped onto the brand tokens */
   --card: var(--surface);
   --card-foreground: var(--foreground);
@@ -131,13 +152,16 @@
   }
 }
 
+/* Reduced motion removes movement and keeps fades: transform transitions
+   become instant, opacity and colour transitions keep their duration.
+   Keyframe animations that move things are not covered here; gate them with
+   motion-reduce:animate-none or @media (prefers-reduced-motion: no-preference). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property:
+      opacity, color, background-color, border-color, outline-color, box-shadow !important;
     scroll-behavior: auto !important;
   }
 }
