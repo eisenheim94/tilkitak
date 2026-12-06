@@ -14,9 +14,9 @@
 
 - Read the relevant page in `node_modules/next/dist/docs/` before writing Next.js code. Do not rely on remembered APIs. Same for shadcn, Tailwind 4 and `motion`: check the installed version's docs or types.
 - No AI or assistant attribution anywhere: not in code comments, file headers, commit messages, package metadata or page text.
-- Do not run `git add`, `git commit` or any other git write command. Report the files you changed; the controller commits.
+- Commit your own work at the end of the task with the commit message the task gives, staging only the files you changed (`git add <paths>`, never `git add -A`). Plain message, no trailers, no co-author lines, do not change the git author. Never push.
 - Never delete or move anything outside `/Users/demyd/Claude/tilkitak`. State what a delete removes and `ls` it first.
-- One dev server is already running at `http://localhost:3210` (started by the controller). Do not start another one and do not run `pnpm build`; use `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm shots`. Other tasks may be editing other files at the same time: ignore type or lint errors in files that are not yours, and list them in your report.
+- One dev server is already running at `http://localhost:3210` (started by the controller). Do not start another one and do not run `pnpm build`; use `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm shots`. The controller runs `pnpm build` between tasks.
 - UI language is Ukrainian. Use only copy that exists in `src/data/site.ts`, `src/data/products.ts` or this plan. Do not invent marketing copy, prices, quotes or track names.
 - No em dash or en dash in any new string you write (labels, buttons, alt text, aria labels). Copy taken verbatim from the live site keeps its own punctuation.
 - Theme: one dark theme. Background `#101010`, surfaces `#1B1B1B` / `#202020`, lines `#3E3E3E`, text `#FAFAFA` / `#BCBCBC` / `#808080`. No pure `#000` or `#fff`.
@@ -40,7 +40,7 @@
 2. **Quick switching between records.** Select A, go back, select B fast: a late `paused` update from A must not flip B out of `starting`, and B must not show A's track number. Test: Task 3.
 3. **Playback started inside the Spotify embed.** The visitor presses play or picks a song in the iframe while our state is `idle`, `paused` or `blocked`: the record must spin and the LCD must run. Test: Task 3.
 4. **Autoplay blocked.** No playing update within 2.5 s of `play()`: state becomes `blocked`, LCD shows `PLAY`, the next press of the play key resumes. Test: Task 3.
-5. **Long titles in the wide display font at 390 px.** «Гуцул-Mетал (Перевидання)» and «РІЗДВЯНІ ІСТОРІЇ» must stay within two lines and inside the viewport in the hero, the release panel and the now-playing bar. Test: Task 6 step 5, Task 7 step 5, Task 9 step 4.
+5. **Long titles in the wide display font at 390 px.** «Гуцул-Mетал (Перевидання)» and «РІЗДВЯНІ ІСТОРІЇ» must stay within two lines and inside the viewport in the hero, the release panel and the now-playing bar. Test: Task 6 step 5, Task 7 step 5, Task 11 step 4.
 
 ---
 
@@ -68,7 +68,7 @@ src/components/site/{header.tsx,mobile-nav.tsx,footer.tsx,now-playing-bar.tsx,re
 src/components/sections/{formats.tsx,new-arrivals.tsx,product-card.tsx,services.tsx,about.tsx,faq.tsx,newsletter.tsx}
 ```
 
-Task order and dependencies: 1 → 2 → {3, 4, 5, 8, 9a, 9b in any order} → 6 → 7 → 10. Tasks in braces touch disjoint files.
+Tasks run one at a time, in order. Tasks 8, 9 and 10 depend only on Tasks 1 to 3.
 
 ---
 
@@ -120,7 +120,7 @@ describe("formatClock", () => {
 - [ ] **Step 8:** Run `pnpm test`. Expected: PASS.
 - [ ] **Step 9: Screenshot helper and tokens page.** Write `scripts/shots.mjs` per the interface. `src/app/dev/tokens/page.tsx` shows: the three fonts with the pangram «Жебракують філософи при ґанку церкви в Гадячі, ще й шатро їхнє п'яне знаємо» and the digits `0123456789`, every colour token as a swatch, the spectrum bar, a primary and a secondary `Button`, an `Input` with a label.
 - [ ] **Step 10: Verify.** This task is the one exception to the dev-server and build rules in Global Constraints: no shared server exists yet. Run `pnpm build` once and confirm it succeeds. Start `pnpm dev` yourself in the background, run `pnpm typecheck && pnpm lint && pnpm test`, then `pnpm shots /dev/tokens --name tokens`, and stop your dev server before you finish (confirm port 3210 is free). Expected: all pass, `overflow: false` at all three widths. Open the three PNGs and confirm Cyrillic renders in Sporting Grotesque (wide letterforms) with no fallback-font glyphs.
-- [ ] **Step 11:** Update `CLAUDE.md` Commands section with the exact commands that worked. Report files changed. Controller commit message: `Scaffold Next app with brand tokens, fonts and tooling`.
+- [ ] **Step 11:** Update `CLAUDE.md` Commands section with the exact commands that worked. Commit. Message: `Scaffold Next app with brand tokens, fonts and tooling`.
 
 ---
 
@@ -272,7 +272,7 @@ describe("site", () => {
   - `footer.copyright`: the live site's line with the year changed to 2026.
 - [ ] **Step 6:** Run `pnpm test src/data`. Expected: PASS.
 - [ ] **Step 7: Check the circular crops.** `src/app/dev/data/page.tsx` renders every cascade cover twice: as a square, and cropped to a circle at 46% scale (`border-radius: 50%`, `object-fit: cover`, `object-position` from `labelFocus`). Run `pnpm shots /dev/data --name data --widths 1440`, open the PNG, and set `labelFocus` for any cover whose circle cuts through the main subject or the title. Re-run until each crop reads well.
-- [ ] **Step 8:** `pnpm typecheck && pnpm lint`. Report files changed, plus any product whose data you could not verify. Controller commit message: `Add product and site content from the live site`.
+- [ ] **Step 8:** `pnpm typecheck && pnpm lint`. Commit, and report any product whose data you could not verify. Message: `Add product and site content from the live site`.
 
 ---
 
@@ -527,7 +527,7 @@ describe("elapsedMs", () => {
 - [ ] **Step 7: `use-elapsed.ts` and `cart-provider.tsx`** per the interfaces.
 - [ ] **Step 8: Preview route** `src/app/dev/playback/page.tsx`: wrapped in both providers; a button per cascade release calling `select(slug)`, buttons for back / play / next / prev, the `SpotifyEmbedSlot`, and a `<pre data-testid="state">` with `JSON.stringify` of `state`, `mode`, `lcdMessage` and `useElapsedMs()`.
 - [ ] **Step 9: Verify in the browser.** Write a throwaway Playwright script under the scratchpad directory given in your prompt (not in the repo) that opens `/dev/playback`, clicks the «КОМУ ВНИЗ» button, waits 6 s and prints the state. Expected: `status: "playing"`, `trackIndex: 0`, elapsed above 2000. Then click next: expected `trackIndex: 1` within 3 s. Then click prev: record whether the position returns to near 0 within 3 s (this is the unverified `restart()` from spec section 7). If it does not, set `SPOTIFY_PREV_SUPPORTED = false` so the prev key disappears in Spotify modes, as the spec requires. Report the result either way. Then block `open.spotify.com` with `page.route` and reload: expected `engine: "unavailable"` within 16 s and a silent `playing` state after selecting any release.
-- [ ] **Step 10:** `pnpm typecheck && pnpm lint && pnpm test`. Report files changed and the `restart()` result. Controller commit message: `Add playback state machine, Spotify bridge and cart counter`.
+- [ ] **Step 10:** `pnpm typecheck && pnpm lint && pnpm test`. Commit, and report the `restart()` result. Message: `Add playback state machine, Spotify bridge and cart counter`.
 
 ---
 
@@ -561,7 +561,7 @@ export function VinylFace(props: VinylFaceProps): React.JSX.Element;
 - [ ] **Step 4: Ukrainian accessibility strings.** Slide `aria-label` → `"{i + 1} з {n}: {title}"`; buttons «Попередня платівка» / «Наступна платівка»; the live region → `"Платівка {i} з {n}: {title}"`.
 - [ ] **Step 5: Preview route** `src/app/dev/cascade/page.tsx`: the carousel with `items` from `cascadeReleases` (`title`, `src: cover`, `labelFocus`), `height="calc(100dvh - 68px)"`, `loop`, `autoplay={0}`, `defaultIndex={3}`, `brand=""`, `nav={[]}`, `indexLabel="Усі релізи"`, `details={false}`, `reviews={false}`, `frame={false}`, `hint=""`, `background="transparent"`, `color="#FAFAFA"`, `serif`, `sans` and `display` set to the project font variables, `fontHref={null}`, `ariaLabel="Нові релізи"`.
 - [ ] **Step 6: Verify.** `pnpm shots /dev/cascade --name cascade --viewport-only`. Open the three PNGs. Expected: black records with grooves and cover labels, no silver hubs, no arc text, no overflow, the index menu and the prev/next controls visible and not overlapping at 390 px. Then `pnpm typecheck && pnpm lint`.
-- [ ] **Step 7:** Report files changed. Controller commit message: `Add vinyl record face and vinyl cascade carousel`.
+- [ ] **Step 7:** Commit. Message: `Add vinyl record face and vinyl cascade carousel`.
 
 ---
 
@@ -615,7 +615,7 @@ export function PortableCdPlayer(props: PortableCdPlayerProps): React.JSX.Elemen
 - [ ] **Step 6: Reduced motion.** Under `prefers-reduced-motion: reduce` the disc does not rotate; the LCD keeps updating from props.
 - [ ] **Step 7: Preview route** `src/app/dev/player/page.tsx` (client): the player with local state so the keys work (`mode` toggles on play, `elapsedSec` counts up with `setInterval` while playing, next/prev change `trackNumber`, eject removes the disc), plus three static variants below it at `size={360}`: empty well with `lcdMessage="LOAD"`, `showPrevKey={false}` with `showNextKey={false}`, and `lidOpen={false}`.
 - [ ] **Step 8: Verify.** `pnpm shots /dev/player --name player`. Open the PNGs. Expected: a vinyl record with the cover label in the well, the `ТІЛЬКИТАК` lid, the `TT-33` badge, the red play key, no overflow at 390 px. Then run it again with `--click '[aria-label="Грати"]' --wait 1500` and confirm the LCD shows a running time. Move the mouse across the player in a throwaway Playwright script and confirm the scene's `transform` does not change. `pnpm typecheck && pnpm lint`.
-- [ ] **Step 9:** Report files changed. Controller commit message: `Add controlled record player with vinyl platter`.
+- [ ] **Step 9:** Commit. Message: `Add controlled record player with vinyl platter`.
 
 ---
 
@@ -634,7 +634,7 @@ export function PortableCdPlayer(props: PortableCdPlayerProps): React.JSX.Elemen
 - [ ] **Step 4: `PlayerView`.** A button «До платівок» (with a left-arrow icon) top left → `back()`. Desktop: player left, `ReleasePanel` right (`grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]`); below `md`: one column, player first. The player: `mode` from `status` (`playing` → `"play"`, `paused` → `"pause"`, otherwise `"stop"`), `elapsedSec={Math.floor(useElapsedMs() / 1000)}`, `trackNumber={trackIndex === null ? null : trackIndex + 1}`, `lcdMessage`, `showPrevKey={canPrev}`, `showNextKey={canNext}`, `disc={<VinylFace … />}` of the selected release, `onPlayPause={togglePlay}`, `onNext={next}`, `onPrev={prev}`, `onEject={back}`, `size` chosen from the container width (ResizeObserver; about 600 on desktop, container width on mobile). A visually hidden `aria-live="polite"` region announces «Грає: {artist} {title}, трек {n}» when `trackIndex` changes.
 - [ ] **Step 5: `HeroStage` and long titles.** `min-height: calc(100dvh - 68px)`, both views stacked in the same grid cell, switched with a 250 ms opacity transition (the full choreography comes in Task 7). `Escape` anywhere inside the stage calls `back()` when `view === "player"`. Preview route `src/app/dev/stage/page.tsx` wraps `<HeroStage />` in `PlaybackProvider` and `CartProvider` with a `Toaster`. Check the longest titles: `pnpm shots /dev/stage --name stage-shelf --viewport-only`, then step the carousel to «Гуцул-Mетал (Перевидання)» and to «Різдвяні історії» with `--click '[aria-label="Наступна платівка"]'` repeated as needed. Expected: title within two lines and inside the viewport at 390 px.
 - [ ] **Step 6: Verify the player view.** `pnpm shots /dev/stage --name stage-player --click 'text=Поставити платівку' --wait 5000 --viewport-only` and the same with a full-page shot. Expected at all widths: no overflow, player and panel both visible, the Spotify embed visible and at least 280 px wide, LCD time above `00:00`. Repeat for a silent release (step the carousel to «Коло пісень» first): expected the track list text and the honest line instead of the embed.
-- [ ] **Step 7:** `pnpm typecheck && pnpm lint && pnpm test`. Report files changed. Controller commit message: `Add hero stage with shelf and player views`.
+- [ ] **Step 7:** `pnpm typecheck && pnpm lint && pnpm test`. Commit. Message: `Add hero stage with shelf and player views`.
 
 ---
 
@@ -660,7 +660,7 @@ export function PortableCdPlayer(props: PortableCdPlayerProps): React.JSX.Elemen
 - [ ] **Step 5: `NowPlayingBar`.** Visible when `view === "player"`, status is `playing`, `paused`, `starting` or `blocked`, and the stage is less than 20% in the viewport (one `IntersectionObserver` on `#stage`). Content: the cover thumbnail (40 px square), artist and title on one truncated line, a play/pause button (aria «Грати» / «Пауза»), a button «До програвача» that scrolls `#stage` into view, and a 2 px progress line in the spectrum gradient scaled with `transform: scaleX(elapsed / duration)` (hidden when `durationMs` is 0). It enters and leaves with `translateY(100%)` ↔ `0`, 250 ms `--ease-out`; reduced motion: opacity only. Height at most 64 px; at 390 px the title truncates and nothing wraps. Add a tall spacer below the stage in `/dev/stage` so the bar can be tested.
   Then verify: `pnpm shots /dev/stage --name bar --click 'text=Поставити платівку' --wait 3000` (full page) and, with a throwaway Playwright script, scroll to the bottom after selecting and screenshot the viewport at 390 and 1440. Expected: bar visible, no overflow, long titles truncated. With `open.spotify.com` blocked via `page.route`, select a release: expected the silent player within 16 s, the bar still working, no state stuck on `LOAD`.
 - [ ] **Step 6: Verify the transition.** A throwaway Playwright script records frames at 100 ms intervals for 1 s after the click at 1440 px; open four of them and confirm the record travels from the cascade into the well and that no duplicate record remains afterwards. Run the same with `reducedMotion: "reduce"` in the browser context and confirm there is no movement.
-- [ ] **Step 7:** `pnpm typecheck && pnpm lint && pnpm test`. Report files changed. Controller commit message: `Add record flight transition, focus handling and now-playing bar`.
+- [ ] **Step 7:** `pnpm typecheck && pnpm lint && pnpm test`. Commit. Message: `Add record flight transition, focus handling and now-playing bar`.
 
 ---
 
@@ -676,11 +676,11 @@ export function PortableCdPlayer(props: PortableCdPlayerProps): React.JSX.Elemen
 - [ ] **Step 1: `Header`.** Sticky, `h-[68px]`, `z-index: Z.header`, background `#101010` at 85% opacity with `backdrop-blur` and a 1 px bottom line in `#3E3E3E`; under `prefers-reduced-transparency: reduce` the background is solid. Left: the logo (`next/image`, link to `/`, alt «ТількиТак Records»). Centre, from `lg` up: the four nav links in `font-display` 13 px uppercase, one line. Right: three icon links with aria labels «Обране», «Кабінет», «Кошик» (Phosphor `Heart`, `User`, `ShoppingBag`), each a 44 px target; the cart shows the count as a small `font-mono` badge when above 0. Below `lg`: a menu button (aria «Меню») opening a right-side `Sheet` with the four nav links, the four format links and the socials.
 - [ ] **Step 2: `Footer`.** The three link groups from `footer.groups` in a grid (one column at 390, three from `md`), the socials as icon links with aria labels, the Visa and Mastercard logos, the copyright line. No newsletter here.
 - [ ] **Step 3: Preview and verify.** `src/app/dev/chrome/page.tsx`: header, a 150 vh filler, footer. `pnpm shots /dev/chrome --name chrome`. Expected: header on one line and 68 px tall at all widths, nav hidden below 1024 px with the menu button visible, no overflow. Run again at 390 with `--click '[aria-label="Меню"]' --wait 500 --viewport-only` and confirm the sheet lists every link. `pnpm typecheck && pnpm lint`.
-- [ ] **Step 4:** Report files changed. Controller commit message: `Add site header with mobile menu and footer`.
+- [ ] **Step 4:** Commit. Message: `Add site header with mobile menu and footer`.
 
 ---
 
-### Task 9a: Formats and new arrivals
+### Task 9: Formats and new arrivals
 
 **Files:**
 - Create: `src/components/sections/formats.tsx`, `new-arrivals.tsx`, `product-card.tsx`, `src/components/site/reveal.tsx`, `src/app/dev/sections-a/page.tsx`
@@ -693,11 +693,11 @@ export function PortableCdPlayer(props: PortableCdPlayerProps): React.JSX.Elemen
 - [ ] **Step 2: `ProductCard`.** Square cover (`next/image`), badges stacked top left as small uppercase chips on `bg-spectrum` with `#FAFAFA` text (check contrast on the yellow stops: add a 35% black overlay inside the chip if the text fails AA), a heart toggle top right (aria «Додати в обране» / «Прибрати з обраного», `aria-pressed`, filled icon when on), then artist (when present), title, a format line (`Вініл`, `CD`, `Мерч`), the price in `font-mono` (when present). Buttons: «Слухати» on cascade releases only, «Детальніше» as the card's main link to the product URL. The whole card is not one giant link: the cover and title link to the product, the buttons are separate.
 - [ ] **Step 3: `NewArrivals`.** Heading «Усі новинки». A horizontal scroll-snap row of all 16 cards (`overflow-x: auto`, `scroll-snap-type: x mandatory`, cards 260 px wide at 390, 300 px from `md`), keyboard scrollable (`tabIndex={0}`, `role="region"`, `aria-label="Усі новинки"`), with prev/next buttons from `md` up (aria «Попередні» / «Наступні») that call `scrollBy` with `behavior: "smooth"` (instant under reduced motion). «Слухати» calls `document.getElementById("stage")?.scrollIntoView(...)` and then `select(slug)` in the same click handler. After the row, «Дивитися всі» → `${LIVE}/new`.
 - [ ] **Step 4: Preview and verify.** `src/app/dev/sections-a/page.tsx` renders both sections inside the providers. `pnpm shots /dev/sections-a --name sections-a`. Expected: four tiles exactly with readable labels, cards aligned, badges readable, the page itself not scrolling sideways (`overflow: false`). `pnpm typecheck && pnpm lint`.
-- [ ] **Step 5:** Report files changed. Controller commit message: `Add formats grid and new arrivals shelf`.
+- [ ] **Step 5:** Commit. Message: `Add formats grid and new arrivals shelf`.
 
 ---
 
-### Task 9b: Services, about, FAQ, newsletter
+### Task 10: Services, about, FAQ, newsletter
 
 **Files:**
 - Create: `src/components/sections/services.tsx`, `about.tsx`, `faq.tsx`, `newsletter.tsx`, `src/app/dev/sections-b/page.tsx`
@@ -711,11 +711,11 @@ export function PortableCdPlayer(props: PortableCdPlayerProps): React.JSX.Elemen
 - [ ] **Step 3: `Faq`.** Two columns from `lg`: the heading «Часті питання» on the left (sticky inside the section), the accordion on the right; one column below. `Accordion type="single" collapsible`, restyled: no radius, one top line per item, question in `font-sans` 18 px medium, a plus/minus icon that rotates 45°, the answer at max 65ch in `text-muted`. Open/close animates with the shadcn height keyframes (the one accepted exception to the transform/opacity rule, because it is the component's built-in behaviour) at 200 ms `--ease-out`. After the list, the link «Дізнатись більше» → `${LIVE}/cacti-pitannia`.
 - [ ] **Step 4: `Newsletter`.** Heading `newsletter.heading`. A form: `Label` above the `Input` (`type="email"`, `autoComplete="email"`, `required`), helper/error text below, the button «Підписатись». States: idle; invalid (message «Вкажіть правильну адресу», text and input border in `#FF4733`, `aria-invalid`, `aria-describedby`); submitting (button disabled, label «Надсилаємо», 900 ms simulated delay, no network request); success (the form is replaced by «Дякуємо. Ви підписані на новини.» with `role="status"`). The address is not stored or sent anywhere.
 - [ ] **Step 5: Preview and verify.** `src/app/dev/sections-b/page.tsx` renders the four sections. `pnpm shots /dev/sections-b --name sections-b`. Then: `--click 'text=Підписатись' --wait 300` with an empty field (expected: the error state), and a throwaway Playwright script that types a valid address, submits and screenshots after 1200 ms (expected: the success message). Open one FAQ item and screenshot. `pnpm typecheck && pnpm lint`.
-- [ ] **Step 6:** Report files changed. Controller commit message: `Add services, about, FAQ and newsletter sections`.
+- [ ] **Step 6:** Commit. Message: `Add services, about, FAQ and newsletter sections`.
 
 ---
 
-### Task 10: Assemble the page and final checks
+### Task 11: Assemble the page and final checks
 
 **Files:**
 - Create: `scripts/check-sound.mjs`
@@ -727,7 +727,7 @@ export function PortableCdPlayer(props: PortableCdPlayerProps): React.JSX.Elemen
 
 - [ ] **Step 1: Assemble.** `layout.tsx` wraps the body in `PlaybackProvider` and `CartProvider` and renders the sonner `Toaster` (`z-index: Z.toast`, dark, radius 0). `page.tsx`: `<Header />`, `<main>` with `<HeroStage />`, `<Formats />`, `<NewArrivals />`, `<Services />`, `<About />`, `<Faq />`, `<Newsletter />`, then `<Footer />` and `<NowPlayingBar />`. Wrap section contents (not the hero) in `<Reveal>` with 50 ms steps between siblings. Add a visually hidden «Перейти до вмісту» skip link as the first focusable element. Bottom padding on `<body>` equal to the bar's height while the bar is shown, so it never covers the footer's last line.
 - [ ] **Step 2: `scripts/check-sound.mjs`.** Headless Chromium with `--autoplay-policy=document-user-activation-required`: open `/`, click «Поставити платівку», wait until `#stage[data-status="playing"]` (timeout 10 s), read the LCD time twice 3 s apart and assert it grew, press the play key and assert `data-status="paused"` within 2 s. Exit 0 and print `sound ok`, or exit 1 with the reason.
-- [ ] **Step 3: Full verification.** Run and record the output of: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm check:sound`, then ask the controller to run `pnpm build` (you do not run it).
+- [ ] **Step 3: Full verification.** Run and record the output of: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm check:sound`, then stop nothing and run `pnpm build` yourself for this final task (the shared dev server keeps running; if the build cannot run beside it, say so in the report).
 - [ ] **Step 4: Screenshots.** `pnpm shots / --name home` (full page, three widths) and `pnpm shots / --name home-player --click 'text=Поставити платівку' --wait 5000`. Open all six PNGs and check against this list; fix what fails:
   - no horizontal overflow; header one line, 68 px;
   - hero fits the first viewport: title ≤ 2 lines, both buttons visible without scrolling, at all three widths;
@@ -740,4 +740,4 @@ export function PortableCdPlayer(props: PortableCdPlayerProps): React.JSX.Elemen
   - every image has `alt`; every icon button has an aria label; tab through the page once with a throwaway script and confirm a visible focus ring on each stop;
   - section layouts differ from each other (stage, bento, shelf, split, statement, two-column accordion, form band).
 - [ ] **Step 5: Update `CLAUDE.md`:** the final command list, the file map, the preview routes, what is simulated (cart, newsletter, favourites), and the Spotify behaviour that was verified in Task 3 (including the `restart()` result).
-- [ ] **Step 6:** Report files changed and paste the verification output. Controller commit message: `Assemble home page and add sound check`.
+- [ ] **Step 6:** Commit, and paste the verification output in your report. Message: `Assemble home page and add sound check`.
