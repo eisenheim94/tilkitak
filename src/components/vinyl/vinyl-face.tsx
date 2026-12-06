@@ -18,7 +18,9 @@ export interface VinylFaceProps {
 const LABEL = 46;
 const HOLE = 2.4;
 
-const FIELD_MASK = "radial-gradient(circle closest-side, transparent 0 55%, #000 56% 94%, transparent 95%)";
+/** The grooved field (56% to 94% of the radius). The carousel masks its moving glint with the same string. */
+export const VINYL_FIELD_MASK = "radial-gradient(circle closest-side, transparent 0 55%, #000 56% 94%, transparent 95%)";
+const FIELD_MASK = VINYL_FIELD_MASK;
 const SPINDLE_MASK = `radial-gradient(circle closest-side, transparent ${HOLE}%, #000 ${HOLE + 0.4}%)`;
 
 const fill: CSSProperties = { position: "absolute", inset: 0, borderRadius: "50%" };
@@ -35,17 +37,16 @@ const root: CSSProperties = {
 const grooves: CSSProperties = {
   ...fill,
   background:
-    "repeating-radial-gradient(circle closest-side, transparent 0, rgba(255,255,255,.08) .9%, transparent 1.7%, rgba(0,0,0,.4) 2%, transparent 2.4%)",
+    "repeating-radial-gradient(circle closest-side, transparent 0, rgba(255,255,255,.11) .9%, transparent 1.7%, rgba(0,0,0,.4) 2%, transparent 2.4%)",
   WebkitMaskImage: FIELD_MASK,
   maskImage: FIELD_MASK,
 };
 
 // Smooth parts of the record: the band by the label, three gaps between tracks,
-// the lead-in rim, and a faint edge line.
+// and the lead-in rim.
 const bands: CSSProperties = {
   ...fill,
   background: [
-    "radial-gradient(circle closest-side, transparent 0 99.2%, rgba(255,255,255,.07) 99.4% 99.8%, transparent 100%)",
     "radial-gradient(circle closest-side, transparent 0 94.5%, #161616 95% 99%, transparent 99.4%)",
     "radial-gradient(circle closest-side, transparent 0 63.4%, rgba(255,255,255,.04) 63.8% 64.4%, transparent 64.8%, transparent 75.4%, rgba(255,255,255,.04) 75.8% 76.4%, transparent 76.8%, transparent 86.4%, rgba(255,255,255,.04) 86.8% 87.4%, transparent 87.8%)",
     `radial-gradient(circle closest-side, transparent 0 ${LABEL}%, #171717 ${LABEL + 1}% 55%, transparent 56%)`,
@@ -54,13 +55,19 @@ const bands: CSSProperties = {
 
 // Two opposite soft glares, like light across a pressed record.
 const GLARE =
-  "conic-gradient(from 25deg, transparent 0deg, rgba(255,255,255,.2) 14deg, transparent 42deg, transparent 180deg, rgba(255,255,255,.14) 194deg, transparent 222deg, transparent 360deg)";
+  "conic-gradient(from 25deg, transparent 0deg, rgba(255,255,255,.13) 8deg, rgba(255,255,255,.28) 20deg, rgba(255,255,255,.13) 34deg, transparent 58deg, transparent 180deg, rgba(255,255,255,.07) 189deg, rgba(255,255,255,.14) 200deg, rgba(255,255,255,.07) 214deg, transparent 238deg, transparent 360deg)";
 const sheenLayer: CSSProperties = {
   ...fill,
   mixBlendMode: "screen",
   background: GLARE,
   WebkitMaskImage: FIELD_MASK,
   maskImage: FIELD_MASK,
+};
+
+// A thin light line on the very edge so the silhouette separates from a near-black page.
+const rim: CSSProperties = {
+  ...fill,
+  boxShadow: "inset 0 0 0 1px rgba(255,255,255,.18)",
 };
 
 const labelBox: CSSProperties = {
@@ -106,6 +113,7 @@ export function VinylFace({
     <span style={root} className={className}>
       <span aria-hidden="true" style={grooves} />
       <span aria-hidden="true" style={bands} />
+      <span aria-hidden="true" style={rim} />
       {sheen ? <span aria-hidden="true" style={sheenLayer} /> : null}
       <span style={labelBox}>
         <Image

@@ -1,11 +1,9 @@
 "use client"
 
-/* The engine keeps its state in refs and reads them while rendering, to place each disc before the first frame. That is deliberate in this component, so the rule is off for the file. */
-/* eslint-disable react-hooks/refs */
 
 import * as React from "react"
 
-import { VinylFace } from "@/components/vinyl/vinyl-face"
+import { VinylFace, VINYL_FIELD_MASK } from "@/components/vinyl/vinyl-face"
 
 /*
  * Changes from the reference component (docs/reference/cd-prompt.txt):
@@ -300,8 +298,7 @@ const PALETTES: [string, string, string][] = [
 const CSS =
   ".dcc-root{position:relative;overflow:hidden;width:100%;container-type:inline-size;" +
   "color:var(--color-foreground,#1a1a1a);user-select:none;-webkit-user-select:none;touch-action:pan-y;" +
-  "outline:none;-webkit-tap-highlight-color:transparent;isolation:isolate;--dcc-pad:clamp(16px,3.6cqw,44px)}" +
-  ".dcc-root:focus-visible{box-shadow:inset 0 0 0 2px var(--color-primary,#171717)}" +
+  "-webkit-tap-highlight-color:transparent;isolation:isolate;--dcc-pad:clamp(16px,3.6cqw,44px)}" +
   ".dcc-root[data-dragging],.dcc-root[data-dragging] .dcc-slide{cursor:grabbing}" +
   ".dcc-frame{position:absolute;inset:calc(var(--dcc-pad) * .45);pointer-events:none;z-index:1;" +
   "border:1px solid color-mix(in oklab,currentColor 14%,transparent)}" +
@@ -309,7 +306,7 @@ const CSS =
   "transform:translate(-50%,-50%);perspective:calc(var(--dcc-s) * 3.2)}" +
   ".dcc-slide{position:absolute;inset:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;" +
   "border-radius:50%;cursor:pointer;will-change:transform;transform-style:preserve-3d;" +
-  "-webkit-tap-highlight-color:transparent;outline:none}" +
+  "-webkit-tap-highlight-color:transparent}" +
   ".dcc-tilt{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.7,.2,1)}" +
   ".dcc-slide[data-active] .dcc-tilt{transform:translateZ(var(--dcc-lift,0px)) " +
   "rotateX(calc(var(--dcc-py,0) * -12deg)) rotateY(calc(var(--dcc-px,0) * 12deg))}" +
@@ -320,7 +317,7 @@ const CSS =
   ".dcc-edge,.dcc-disc{position:absolute;inset:0;border-radius:50%;" +
   "-webkit-mask:radial-gradient(circle closest-side,transparent 2.4%,#000 2.8%);" +
   "mask:radial-gradient(circle closest-side,transparent 2.4%,#000 2.8%)}" +
-  ".dcc-edge{transform:translateZ(-4px);background:linear-gradient(160deg,#1c1c1c,#070707 55%,#151515)}" +
+  ".dcc-edge{transform:translateZ(-4px);background:linear-gradient(160deg,#343434,#161616 55%,#2b2b2b)}" +
   ".dcc-disc{overflow:hidden;background:#0c0c0c}" +
   ".dcc-roll,.dcc-idle{position:absolute;inset:0;border-radius:50%}" +
   ".dcc-roll{transform:rotate(var(--dcc-roll,0deg))}" +
@@ -330,12 +327,14 @@ const CSS =
   "@keyframes dcc-spin{to{transform:rotate(1turn)}}" +
   ".dcc-idle>svg,.dcc-hub{position:absolute;inset:0;width:100%;height:100%;max-width:none;display:block;overflow:visible}" +
   ".dcc-hub{pointer-events:none}" +
+  // Two opposite white wedges, masked to the grooved field so the label stays clean. The
+  // opacity is --dcc-sheen (0.6 by default), so the peaks read at about .27 and .13.
   ".dcc-sheen{position:absolute;inset:0;border-radius:50%;pointer-events:none;mix-blend-mode:screen;opacity:var(--dcc-sheen);" +
+  "-webkit-mask-image:" + VINYL_FIELD_MASK + ";mask-image:" + VINYL_FIELD_MASK + ";" +
   "background:conic-gradient(from calc(var(--dcc-glint,0deg) + var(--dcc-px,0) * 70deg)," +
-  "transparent 0deg,rgba(255,255,255,.2) 14deg,transparent 40deg,transparent 180deg," +
-  "rgba(255,255,255,.13) 194deg,transparent 220deg,transparent 360deg)," +
-  "radial-gradient(circle at 32% 24%,rgba(255,255,255,.07),transparent 46%)}" +
-  ".dcc-slide:focus-visible .dcc-disc{box-shadow:inset 0 0 0 3px var(--color-background,#fff),inset 0 0 0 6px var(--color-primary,#171717)}" +
+  "transparent 0deg,rgba(255,255,255,.22) 8deg,rgba(255,255,255,.45) 20deg,rgba(255,255,255,.22) 34deg,transparent 58deg," +
+  "transparent 180deg,rgba(255,255,255,.11) 189deg,rgba(255,255,255,.22) 200deg,rgba(255,255,255,.11) 214deg,transparent 238deg,transparent 360deg)," +
+  "radial-gradient(circle at 32% 24%,rgba(255,255,255,.06),transparent 46%)}" +
   ".dcc-nav{position:absolute;top:calc(var(--dcc-pad) * .9);left:50%;transform:translateX(-50%);z-index:5;" +
   "display:flex;align-items:center;gap:clamp(12px,1.8cqw,22px);font-size:12px;white-space:nowrap}" +
   ".dcc-brand{font-weight:800;font-size:15px;letter-spacing:-.04em;margin-right:clamp(6px,1.4cqw,18px)}" +
@@ -357,7 +356,7 @@ const CSS =
   "@keyframes dcc-drop{from{opacity:0;transform:translate(-50%,-6px)}}" +
   ".dcc-opt{display:flex;align-items:baseline;gap:10px;width:100%;margin:0;padding:7px 10px;border:0;border-radius:0;" +
   "background:none;color:inherit;font:inherit;font-size:12px;text-align:left;cursor:pointer}" +
-  ".dcc-opt:focus-visible{outline:none;background:color-mix(in oklab,currentColor 8%,transparent)}" +
+  ".dcc-opt:focus-visible{background:color-mix(in oklab,currentColor 8%,transparent)}" +
   ".dcc-opt[aria-current] .dcc-optt{font-weight:600}" +
   ".dcc-optn{font-size:10px;opacity:.45;font-variant-numeric:tabular-nums}" +
   ".dcc-opty{margin-left:auto;font-size:10px;opacity:.45}" +
@@ -384,10 +383,9 @@ const CSS =
   "transition:opacity .2s,transform .16s cubic-bezier(.23,1,.32,1)}" +
   ".dcc-btn:active:not(:disabled){transform:scale(.97)}" +
   "@media (hover:hover) and (pointer:fine){.dcc-link:hover{opacity:1}.dcc-menubtn:hover{opacity:1}" +
-  ".dcc-opt:hover{outline:none;background:color-mix(in oklab,currentColor 8%,transparent)}" +
+  ".dcc-opt:hover{background:color-mix(in oklab,currentColor 8%,transparent)}" +
   ".dcc-btn:hover:not(:disabled){background:color-mix(in oklab,currentColor 8%,transparent)}}" +
   ".dcc-btn:disabled{opacity:.28;cursor:default}" +
-  ".dcc-btn:focus-visible,.dcc-menubtn:focus-visible,.dcc-link:focus-visible{outline:2px solid currentColor;outline-offset:3px}" +
   ".dcc-count{font-size:11px;letter-spacing:.08em;font-variant-numeric:tabular-nums;min-width:58px;text-align:center}" +
   ".dcc-count b{font-weight:600}" +
   ".dcc-hint{position:absolute;left:var(--dcc-pad);bottom:var(--dcc-pad);z-index:4;font-size:9px;letter-spacing:.18em;" +
@@ -397,7 +395,8 @@ const CSS =
   ".dcc-head{width:clamp(150px,44cqw,230px);top:calc(var(--dcc-pad) * 3.2)}.dcc-row:nth-child(n+3){display:none}}" +
   "@container (max-width:420px){.dcc-revs{bottom:calc(var(--dcc-pad) * 4.4)}}" +
   "@media (prefers-reduced-motion:reduce){.dcc-root .dcc-idle{animation:none}.dcc-in,.dcc-list{animation:none}" +
-  ".dcc-tilt,.dcc-btn,.dcc-link,.dcc-menubtn svg{transition:none}}"
+  ".dcc-tilt,.dcc-btn,.dcc-link,.dcc-menubtn svg{transition:none}" +
+  ".dcc-slide[data-active] .dcc-tilt{transform:none}}"
 
 // ---- icons ---------------------------------------------------------------------------
 function Arrow({ dir }: { dir: -1 | 1 }) {
@@ -664,6 +663,9 @@ export default function DiscCascadeCarousel({
   const menuRef = React.useRef(null as HTMLDivElement | null)
   const slideRefs = React.useRef([] as (HTMLButtonElement | null)[])
 
+  // The engine keeps its state in refs and reads them during render to place each disc before
+  // the first frame. That is deliberate here, so the refs rule is off for these lines only.
+  /* eslint-disable react-hooks/refs */
   // Everything the frame loop reads, kept off React state so a frame costs no render.
   const E = React.useRef({
     a: start, va: 0, b: start, vb: 0, target: start,
@@ -675,6 +677,7 @@ export default function DiscCascadeCarousel({
   cfg.current = { n, loop, spacing, rise, depth, yaw, fan, tilt, roll, bounce, duration }
   const cb = React.useRef({ onIndexChange, active })
   cb.current = { onIndexChange, active }
+  /* eslint-enable react-hooks/refs */
 
   const styleFor = (i: number, a: number, b: number) => {
     const c = cfg.current
@@ -997,7 +1000,7 @@ export default function DiscCascadeCarousel({
       {frame ? <div className="dcc-frame" aria-hidden="true" /> : null}
 
       {brand || nav.length || (indexLabel && n > 1) ? (
-        <nav className="dcc-nav" data-dcc-ui="" aria-label={indexLabel || ariaLabel}>
+        <nav className="dcc-nav" data-dcc-ui="" aria-label={ariaLabel}>
           {brand ? <span className="dcc-brand">{brand}</span> : null}
           {nav.map((l, k) =>
             l.href ? (
@@ -1075,11 +1078,12 @@ export default function DiscCascadeCarousel({
       ) : null}
 
       <div ref={stageRef} className="dcc-stage">
+        {/* eslint-disable-next-line react-hooks/refs -- initial pose from the engine state */}
         {items.map((item, i) => {
           const t = styleFor(i, E.a, E.b)
           const isActive = i === active
           const pal = item.palette ?? PALETTES[i % PALETTES.length]
-          const ink = item.ink ?? (item.src ? "#ffffff" : inkFor(pal[0]))
+          const ink = item.ink ?? inkFor(pal[0])
           const id = uid + "d" + i
           return (
             <button
