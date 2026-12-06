@@ -67,6 +67,18 @@ async function main() {
       }
       await page.waitForTimeout(opts.wait);
 
+      if (!opts.viewportOnly) {
+        // Blocks that fade in on scroll only appear once they have been on screen:
+        // walk down the page in viewport-sized steps, then return to the top.
+        const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+        for (let y = VIEWPORT_HEIGHT; y < pageHeight + VIEWPORT_HEIGHT; y += VIEWPORT_HEIGHT) {
+          await page.evaluate((top) => window.scrollTo(0, top), y);
+          await page.waitForTimeout(150);
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.waitForTimeout(650);
+      }
+
       const file = path.join(OUT_DIR, `${opts.name}-${width}.png`);
       await page.screenshot({ path: file, fullPage: !opts.viewportOnly });
       const overflow = await page.evaluate(

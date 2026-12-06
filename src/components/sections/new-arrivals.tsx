@@ -55,16 +55,30 @@ export function NewArrivals() {
   }
 
   return (
-    <section className="pb-24 md:pb-32">
+    <section className="py-24 md:py-32">
       <div className="mx-auto flex max-w-7xl items-end justify-between gap-6 px-5 md:px-8">
         <Reveal as="h2" className="font-display text-3xl md:text-5xl">
           Усі новинки
         </Reveal>
         <div className="hidden gap-2 md:flex">
-          <Button variant="outline" size="icon-lg" aria-label="Попередні" disabled={atStart} onClick={() => scrollRow(-1)}>
+          <Button
+            variant="outline"
+            size="icon-lg"
+            aria-label="Попередні"
+            aria-disabled={atStart}
+            className="aria-disabled:opacity-50"
+            onClick={() => !atStart && scrollRow(-1)}
+          >
             <CaretLeftIcon aria-hidden />
           </Button>
-          <Button variant="outline" size="icon-lg" aria-label="Наступні" disabled={atEnd} onClick={() => scrollRow(1)}>
+          <Button
+            variant="outline"
+            size="icon-lg"
+            aria-label="Наступні"
+            aria-disabled={atEnd}
+            className="aria-disabled:opacity-50"
+            onClick={() => !atEnd && scrollRow(1)}
+          >
             <CaretRightIcon aria-hidden />
           </Button>
         </div>
@@ -76,7 +90,7 @@ export function NewArrivals() {
           role="region"
           aria-label="Усі новинки"
           tabIndex={0}
-          className={`snap-x snap-mandatory overflow-x-auto overscroll-x-contain pb-4 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] ${ROW_SCROLL_INSET}`}
+          className={`focus-visible:outline-offset-[-2px] focus-visible:[box-shadow:inset_0_0_0_4px_#101010,inset_-1px_-1px_0_6px_#9af0e0,inset_1px_1px_0_6px_#4100f7] snap-x snap-mandatory overflow-x-auto overscroll-x-contain pb-4 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] ${ROW_SCROLL_INSET}`}
         >
           <ul ref={listRef} className={`flex w-max items-stretch gap-4 ${ROW_INSET}`}>
             {products.map((product) => (

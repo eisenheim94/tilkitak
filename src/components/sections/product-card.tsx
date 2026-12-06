@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { HeartIcon, PlayIcon } from "@phosphor-icons/react";
+import { ArrowUpRightIcon, HeartIcon, PlayIcon } from "@phosphor-icons/react";
 import { usePlayback } from "@/components/playback/playback-provider";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { BADGE_LABEL, type Product, type ProductKind } from "@/data/types";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -20,7 +20,7 @@ const KIND_LABEL: Record<ProductKind, string> = {
 // (lowest ratio across all stops is 5.5:1).
 function BadgeChip({ label }: { label: string }) {
   return (
-    <span className="relative bg-spectrum px-1.5 py-1 text-[11px] leading-none font-semibold tracking-wide whitespace-nowrap text-[#FAFAFA]">
+    <span className="relative bg-spectrum px-1.5 py-1 text-[11px] leading-none font-semibold tracking-wide whitespace-nowrap text-foreground">
       <span aria-hidden className="absolute inset-0 bg-background/60" />
       <span className="relative">{label}</span>
     </span>
@@ -74,11 +74,13 @@ export function ProductCard({ product, className }: { product: Product; classNam
         <button
           type="button"
           aria-pressed={favorite}
-          aria-label={favorite ? "Прибрати з обраного" : "Додати в обране"}
+          aria-label="Обране"
           onClick={() => setFavorite((on) => !on)}
-          className="absolute top-2 right-2 flex size-10 items-center justify-center bg-background/70 text-foreground transition-[scale,background-color] duration-[160ms] ease-(--ease-out) hover:bg-background active:scale-[0.97]"
+          className="group/heart absolute top-1 right-1 flex size-11 items-center justify-center text-foreground transition-[scale] duration-[160ms] ease-(--ease-out) active:scale-[0.97]"
         >
-          <HeartIcon aria-hidden weight={favorite ? "fill" : "regular"} className="size-5" />
+          <span className="flex size-9 items-center justify-center bg-background/70">
+            <HeartIcon aria-hidden weight={favorite ? "fill" : "regular"} className="size-5" />
+          </span>
         </button>
       </div>
 
@@ -105,7 +107,7 @@ export function ProductCard({ product, className }: { product: Product; classNam
               {product.soldOut && <span className="text-xs text-subtle">Тираж продано</span>}
             </p>
           )}
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex items-center justify-between gap-3">
             {product.inCascade && (
               <Button
                 variant="outline"
@@ -122,9 +124,10 @@ export function ProductCard({ product, className }: { product: Product; classNam
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Детальніше: ${product.title}`}
-              className={cn(buttonVariants({ variant: "default", size: "sm" }))}
+              className="ml-auto inline-flex items-center gap-1 py-2 text-sm text-muted transition-colors duration-150 hover:text-foreground"
             >
               Детальніше
+              <ArrowUpRightIcon aria-hidden className="size-3.5" />
             </a>
           </div>
         </div>
