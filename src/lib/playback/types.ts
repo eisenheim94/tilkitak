@@ -9,7 +9,8 @@ export interface PlaybackState {
   engine: EngineStatus;
   declaredMode: SoundMode; // from the product data
   uri: string | null; // Spotify URI of the selected release
-  loaded: boolean; // true once load-and-play was issued for this selection
+  loaded: boolean; // true once the selected record was handed to the embed
+  started: boolean; // true once a non-stale playing update arrived for this selection
   status: PlayStatus;
   trackUris: string[]; // album mode only
   silentTrackCount: number; // length of the site track list, 0 if none
@@ -36,6 +37,7 @@ export type PlaybackEvent =
 export type Command =
   | { type: "load-and-play"; uri: string }
   | { type: "load"; uri: string }
+  | { type: "play" }
   | { type: "pause" }
   | { type: "resume" }
   | { type: "seek-end" }

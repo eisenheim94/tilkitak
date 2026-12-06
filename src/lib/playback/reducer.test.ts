@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlaybackEvent, PlaybackState } from "./types";
-import { commandsFor, elapsedMs, initialState, reduce } from "./reducer";
+import { commandsFor, elapsedMs, initialState, reduce, shouldClearStartTimer } from "./reducer";
 
 const ALBUM = { slug: "a", declaredMode: "album" as const, uri: "spotify:album:A", trackUris: ["spotify:track:1", "spotify:track:2"], silentTrackCount: 7 };
 const SILENT = { slug: "s", declaredMode: "silent" as const, uri: null, trackUris: [], silentTrackCount: 3 };
@@ -35,7 +35,8 @@ describe("select", () => {
     const s2 = reduce(s, { type: "engine-ready" });
     expect(s2).toMatchObject({ status: "blocked", loaded: true });
     const press: PlaybackEvent = { type: "play-pressed", now: 10 };
-    expect(commandsFor(s2, press)).toEqual([{ type: "resume" }]);
+    // Nothing has played yet, so the cued embed gets play(), not resume().
+    expect(commandsFor(s2, press)).toEqual([{ type: "play" }]);
     expect(reduce(s2, press)).toMatchObject({ status: "starting", loaded: true });
   });
   it("selecting a silent record while a Spotify record plays pauses Spotify", () => {
@@ -108,8 +109,26 @@ describe("autoplay block", () => {
     const blocked = run(ready, { type: "select", ...ALBUM, now: 0 }, { type: "start-timeout" });
     expect(blocked.status).toBe("blocked");
     const press: PlaybackEvent = { type: "play-pressed", now: 5000 };
-    expect(commandsFor(blocked, press)).toEqual([{ type: "resume" }]);
+    // The autoplay-blocked record never played, so the press calls play() inside the click.
+    expect(commandsFor(blocked, press)).toEqual([{ type: "play" }]);
     expect(reduce(blocked, press).status).toBe("starting");
+  });
+  it("uses resume for a record that has already played", () => {
+    const playing = run(ready, { type: "select", ...ALBUM, now: 0 }, update({}));
+    expect(playing.started).toBe(true);
+    const paused = reduce(playing, { type: "play-pressed", now: 2000 });
+    expect(commandsFor(paused, { type: "play-pressed", now: 3000 })).toEqual([{ type: "resume" }]);
+    const idle = reduce(playing, { type: "back", now: 2500 });
+    expect(commandsFor(idle, { type: "play-pressed", now: 3000 })).toEqual([{ type: "resume" }]);
+  });
+  it("starts a new selection as not started, and a stale update does not count", () => {
+    const B = { ...ALBUM, slug: "b", uri: "spotify:album:B", trackUris: ["spotify:track:9"] };
+    const s = run(ready,
+      { type: "select", ...ALBUM, now: 0 }, update({}),
+      { type: "back", now: 100 },
+      { type: "select", ...B, now: 200 },
+      update({ playingUri: "spotify:track:1", now: 250 }));
+    expect(s.started).toBe(false);
   });
   it("leaves a playing state alone when the timeout fires late", () => {
     const playing = run(ready, { type: "select", ...ALBUM, now: 0 }, update({}));
@@ -194,6 +213,29 @@ describe("stale updates from the previous record", () => {
       { type: "select", ...ALBUM, now: 200 },
       update({ playingUri: "spotify:track:1", now: 300 }));
     expect(s).toMatchObject({ status: "playing", trackIndex: 0 });
+  });
+});
+
+describe("shouldClearStartTimer", () => {
+  const B = { ...ALBUM, slug: "b", uri: "spotify:album:B", trackUris: ["spotify:track:9"] };
+  const clears = (before: PlaybackState, e: PlaybackEvent) => shouldClearStartTimer(before, reduce(before, e));
+  it("keeps the timer for a stale playing update after select", () => {
+    const second = run(ready, { type: "select", ...ALBUM, now: 0 }, update({}), { type: "back", now: 100 }, { type: "select", ...B, now: 200 });
+    expect(clears(second, update({ playingUri: "spotify:track:1", now: 250 }))).toBe(false);
+    expect(clears(second, update({ isBuffering: true, playingUri: "spotify:track:9" }))).toBe(false);
+  });
+  it("clears it for a genuine playing update", () => {
+    const starting = run(ready, { type: "select", ...ALBUM, now: 0 });
+    expect(clears(starting, update({}))).toBe(true);
+  });
+  it("clears it on back and on start-timeout while starting", () => {
+    const starting = run(ready, { type: "select", ...ALBUM, now: 0 });
+    expect(clears(starting, { type: "back", now: 10 })).toBe(true);
+    expect(clears(starting, { type: "start-timeout" })).toBe(true);
+  });
+  it("has nothing to clear when the record was not starting", () => {
+    const playing = run(ready, { type: "select", ...ALBUM, now: 0 }, update({}));
+    expect(clears(playing, update({ now: 2000 }))).toBe(false);
   });
 });
 

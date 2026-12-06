@@ -8,6 +8,7 @@ export const initialState: PlaybackState = {
   declaredMode: "silent",
   uri: null,
   loaded: false,
+  started: false,
   status: "idle",
   trackUris: [],
   silentTrackCount: 0,
@@ -28,6 +29,14 @@ export function elapsedMs(s: PlaybackState, now: number): number {
   const raw = s.status === "playing" ? s.positionMs + (now - s.positionAt) : s.positionMs;
   const nonNegative = Math.max(0, raw);
   return s.durationMs > 0 ? Math.min(nonNegative, s.durationMs) : nonNegative;
+}
+
+/**
+ * The start timer guards a record that is `starting`. It is over as soon as the
+ * reducer moves the record out of that status, whatever the raw event looked like.
+ */
+export function shouldClearStartTimer(before: PlaybackState, after: PlaybackState): boolean {
+  return before.status === "starting" && after.status !== "starting";
 }
 
 const SILENT_PREV_RESTART_MS = 3000;
@@ -67,7 +76,8 @@ export function commandsFor(s: PlaybackState, e: PlaybackEvent): Command[] {
       if (s.status === "paused") return [{ type: "resume" }];
       if ((s.status === "blocked" || s.status === "idle") && s.engine === "ready") {
         if (!s.loaded) return s.uri ? [{ type: "load-and-play", uri: s.uri }] : [];
-        return [{ type: "resume" }];
+        // resume() is only measured on an embed that already played; a cued or blocked one gets play().
+        return [{ type: s.started ? "resume" : "play" }];
       }
       return [];
     }
@@ -123,6 +133,7 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
         durationMs: 0,
         positionAt: e.now,
         loaded: false,
+        started: false,
       };
       if (effectiveMode(base) === "silent") {
         return { ...base, status: "playing", trackIndex: e.silentTrackCount > 0 ? 0 : null };
@@ -160,6 +171,7 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
       return {
         ...s,
         status,
+        started: s.started || status === "playing",
         playingUri: e.playingUri,
         staleUri: e.playingUri === s.staleUri ? s.staleUri : null,
         trackIndex: index === -1 ? null : index,

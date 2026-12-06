@@ -11,7 +11,7 @@ import {
 } from "react";
 import { cascadeReleases, findProduct, soundModeOf } from "@/data/products";
 import type { Product, SoundMode } from "@/data/types";
-import { commandsFor, effectiveMode, initialState, reduce } from "@/lib/playback/reducer";
+import { commandsFor, effectiveMode, initialState, reduce, shouldClearStartTimer } from "@/lib/playback/reducer";
 import {
   SPOTIFY_PREV_SUPPORTED,
   loadSpotifyIframeApi,
@@ -84,6 +84,9 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
             case "load":
               controller.loadUri(c.uri);
               break;
+            case "play":
+              controller.play();
+              break;
             case "pause":
               controller.pause();
               break;
@@ -100,7 +103,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         } catch {
           // A failing embed call must not break the click handler.
         }
-        if (c.type === "load-and-play" || c.type === "resume") {
+        if (c.type === "load-and-play" || c.type === "resume" || c.type === "play") {
           clearStartTimer();
           timerRef.current = window.setTimeout(() => {
             timerRef.current = null;
@@ -119,10 +122,13 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       const before = stateRef.current;
       // Commands run first and in the same call stack, so play() stays inside the click.
       run(commandsFor(before, event), before);
-      stateRef.current = reduce(before, event);
+      const after = reduce(before, event);
+      stateRef.current = after;
+      // The reducer decides whether the start attempt is over, not the raw event.
+      if (shouldClearStartTimer(before, after)) clearStartTimer();
       dispatch(event);
     },
-    [run],
+    [run, clearStartTimer],
   );
 
   useEffect(() => {
@@ -153,7 +159,6 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         });
         controller.addListener("playback_update", (e) => {
           const d = e.data;
-          if (!d.isPaused && !d.isBuffering) clearStartTimer();
           sendRef.current({
             type: "spotify-update",
             isPaused: d.isPaused,
@@ -166,7 +171,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         });
       },
     );
-  }, [clearStartTimer]);
+  }, []);
 
   const registerHost = useCallback(
     (el: HTMLElement | null) => {
@@ -204,7 +209,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         createController();
       },
       () => {
-        if (cancelled) return;
+        // The deadline may already have given up on the embed.
+        if (cancelled || engineDeadRef.current) return;
         engineDeadRef.current = true;
         if (engineTimerRef.current !== null) {
           window.clearTimeout(engineTimerRef.current);
