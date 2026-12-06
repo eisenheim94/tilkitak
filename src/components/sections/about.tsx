@@ -7,7 +7,7 @@ export function About() {
       id="about"
       className="mx-auto w-full max-w-[1280px] px-6 py-24 md:px-10 lg:py-32"
     >
-      <p className="max-w-[22ch] font-display text-3xl leading-[1.08] tracking-[-0.03em] md:text-4xl">
+      <p className="max-w-[22ch] font-display text-balance text-3xl leading-[1.08] tracking-[-0.03em] md:text-4xl">
         {about.statement}
       </p>
       <p className="mt-12 max-w-[65ch] text-base leading-relaxed text-muted">

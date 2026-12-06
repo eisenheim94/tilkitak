@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { newsletter } from "@/data/site";
+import { isValidEmail } from "./email";
 
 type Status = "idle" | "submitting" | "success";
 
@@ -12,7 +14,6 @@ const ERROR_TEXT = "Вкажіть правильну адресу";
 const SUBMITTING_LABEL = "Надсилаємо";
 const SUCCESS_TEXT = "Дякуємо. Ви підписані на новини.";
 const SIMULATED_DELAY_MS = 900;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // The address is checked and then dropped: nothing is stored or sent.
 export function Newsletter() {
@@ -21,6 +22,13 @@ export function Newsletter() {
   const [email, setEmail] = useState("");
   const [invalid, setInvalid] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+
+  // The form unmounts on success; hand focus to the confirmation.
+  useEffect(() => {
+    if (status === "success") statusRef.current?.focus();
+  }, [status]);
 
   useEffect(() => {
     if (status !== "submitting") return;
@@ -31,8 +39,10 @@ export function Newsletter() {
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (status === "submitting") return;
-    if (!EMAIL_PATTERN.test(email.trim())) {
-      setInvalid(true);
+    if (!isValidEmail(email)) {
+      // Render the error first so the field is read out as invalid with its message.
+      flushSync(() => setInvalid(true));
+      inputRef.current?.focus();
       return;
     }
     setInvalid(false);
@@ -58,6 +68,7 @@ export function Newsletter() {
               </Label>
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Input
+                  ref={inputRef}
                   id={inputId}
                   name="email"
                   type="email"
@@ -71,13 +82,13 @@ export function Newsletter() {
                   }}
                   aria-invalid={invalid || undefined}
                   aria-describedby={invalid ? errorId : undefined}
-                  className="h-12 flex-1 px-4 aria-invalid:text-accent"
+                  className="h-12 flex-1 border-subtle px-4 aria-invalid:border-accent aria-invalid:text-accent"
                 />
                 <Button
                   type="submit"
                   size="lg"
-                  disabled={submitting}
-                  className="sm:min-w-40"
+                  aria-disabled={submitting || undefined}
+                  className="aria-disabled:pointer-events-none aria-disabled:opacity-50 sm:min-w-40"
                 >
                   {submitting ? SUBMITTING_LABEL : newsletter.button}
                 </Button>
@@ -87,7 +98,7 @@ export function Newsletter() {
               </p>
             </form>
           )}
-          <p role="status" className="text-lg font-medium">
+          <p ref={statusRef} tabIndex={-1} role="status" className="text-lg font-medium">
             {status === "success" ? SUCCESS_TEXT : null}
           </p>
         </div>
