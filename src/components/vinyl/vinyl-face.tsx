@@ -1,0 +1,125 @@
+import type { CSSProperties } from "react";
+import Image from "next/image";
+
+export interface VinylFaceProps {
+  cover: string;
+  alt: string;
+  /** Circular crop of the cover on the label, see `Product.labelFocus`. Default 50, 50, 1. */
+  labelFocus?: { x: number; y: number; scale: number };
+  /** Static highlight. Default true. The carousel passes false and keeps its own moving glint. */
+  sheen?: boolean;
+  /** Load the image immediately instead of lazily. Default false. */
+  eager?: boolean;
+  className?: string;
+}
+
+// Everything below is in percent of the record's radius, so the face scales with its parent.
+// The label is 46% of the diameter, the spindle hole 2.4%.
+const LABEL = 46;
+const HOLE = 2.4;
+
+const FIELD_MASK = "radial-gradient(circle closest-side, transparent 0 55%, #000 56% 94%, transparent 95%)";
+const SPINDLE_MASK = `radial-gradient(circle closest-side, transparent ${HOLE}%, #000 ${HOLE + 0.4}%)`;
+
+const fill: CSSProperties = { position: "absolute", inset: 0, borderRadius: "50%" };
+
+const root: CSSProperties = {
+  ...fill,
+  overflow: "hidden",
+  background: "#0c0c0c",
+  WebkitMaskImage: SPINDLE_MASK,
+  maskImage: SPINDLE_MASK,
+};
+
+// Fine grooves: a thin light line and a thin dark line, about 2.4% of the radius per turn (finer than that turns to moire when the record is small).
+const grooves: CSSProperties = {
+  ...fill,
+  background:
+    "repeating-radial-gradient(circle closest-side, transparent 0, rgba(255,255,255,.08) .9%, transparent 1.7%, rgba(0,0,0,.4) 2%, transparent 2.4%)",
+  WebkitMaskImage: FIELD_MASK,
+  maskImage: FIELD_MASK,
+};
+
+// Smooth parts of the record: the band by the label, three gaps between tracks,
+// the lead-in rim, and a faint edge line.
+const bands: CSSProperties = {
+  ...fill,
+  background: [
+    "radial-gradient(circle closest-side, transparent 0 99.2%, rgba(255,255,255,.07) 99.4% 99.8%, transparent 100%)",
+    "radial-gradient(circle closest-side, transparent 0 94.5%, #161616 95% 99%, transparent 99.4%)",
+    "radial-gradient(circle closest-side, transparent 0 63.4%, rgba(255,255,255,.04) 63.8% 64.4%, transparent 64.8%, transparent 75.4%, rgba(255,255,255,.04) 75.8% 76.4%, transparent 76.8%, transparent 86.4%, rgba(255,255,255,.04) 86.8% 87.4%, transparent 87.8%)",
+    `radial-gradient(circle closest-side, transparent 0 ${LABEL}%, #171717 ${LABEL + 1}% 55%, transparent 56%)`,
+  ].join(","),
+};
+
+// Two opposite soft glares, like light across a pressed record.
+const GLARE =
+  "conic-gradient(from 25deg, transparent 0deg, rgba(255,255,255,.2) 14deg, transparent 42deg, transparent 180deg, rgba(255,255,255,.14) 194deg, transparent 222deg, transparent 360deg)";
+const sheenLayer: CSSProperties = {
+  ...fill,
+  mixBlendMode: "screen",
+  background: GLARE,
+  WebkitMaskImage: FIELD_MASK,
+  maskImage: FIELD_MASK,
+};
+
+const labelBox: CSSProperties = {
+  position: "absolute",
+  left: `${50 - LABEL / 2}%`,
+  top: `${50 - LABEL / 2}%`,
+  width: `${LABEL}%`,
+  height: `${LABEL}%`,
+  borderRadius: "50%",
+  overflow: "hidden",
+  background: "#0c0c0c",
+};
+
+// Same crop as the data preview: the point (x%, y%) of the cover goes to the middle of the label.
+function cropStyle(focus: { x: number; y: number; scale: number }): CSSProperties {
+  const { x, y, scale } = focus;
+  return {
+    objectFit: "cover",
+    objectPosition: `${x}% ${y}%`,
+    transformOrigin: `${x}% ${y}%`,
+    transform: `translate(${50 - x}%, ${50 - y}%) scale(${scale})`,
+  };
+}
+
+const labelRim: CSSProperties = {
+  ...fill,
+  boxShadow: "inset 0 0 0 1px rgba(0,0,0,.55), inset 0 0 6px 1px rgba(0,0,0,.35)",
+};
+
+/**
+ * A black record with a cover on its label. Fills its parent: the parent decides the size
+ * and gives the face a square box. Pure markup, no state.
+ */
+export function VinylFace({
+  cover,
+  alt,
+  labelFocus = { x: 50, y: 50, scale: 1 },
+  sheen = true,
+  eager = false,
+  className,
+}: VinylFaceProps) {
+  return (
+    <span style={root} className={className}>
+      <span aria-hidden="true" style={grooves} />
+      <span aria-hidden="true" style={bands} />
+      {sheen ? <span aria-hidden="true" style={sheenLayer} /> : null}
+      <span style={labelBox}>
+        <Image
+          src={cover}
+          alt={alt}
+          fill
+          sizes="240px"
+          loading={eager ? "eager" : "lazy"}
+          draggable={false}
+          decoding="async"
+          style={cropStyle(labelFocus)}
+        />
+        <span aria-hidden="true" style={labelRim} />
+      </span>
+    </span>
+  );
+}
