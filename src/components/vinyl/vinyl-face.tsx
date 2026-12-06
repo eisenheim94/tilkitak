@@ -6,8 +6,10 @@ export interface VinylFaceProps {
   alt: string;
   /** Circular crop of the cover on the label, see `Product.labelFocus`. Default 50, 50, 1. */
   labelFocus?: { x: number; y: number; scale: number };
-  /** Static highlight. Default true. The carousel passes false and keeps its own moving glint. */
+  /** Static highlight, fixed to the record: it turns when the record turns. Default true. */
   sheen?: boolean;
+  /** Strength of the highlight, 0 to 1. Default 1. */
+  sheenOpacity?: number;
   /** Load the image immediately instead of lazily. Default false. */
   eager?: boolean;
   className?: string;
@@ -18,7 +20,7 @@ export interface VinylFaceProps {
 const LABEL = 46;
 const HOLE = 2.4;
 
-/** The grooved field (56% to 94% of the radius). The carousel masks its moving glint with the same string. */
+/** The grooved field (56% to 94% of the radius). Exported for anything that has to stay off the label. */
 export const VINYL_FIELD_MASK = "radial-gradient(circle closest-side, transparent 0 55%, #000 56% 94%, transparent 95%)";
 const FIELD_MASK = VINYL_FIELD_MASK;
 const SPINDLE_MASK = `radial-gradient(circle closest-side, transparent ${HOLE}%, #000 ${HOLE + 0.4}%)`;
@@ -106,6 +108,7 @@ export function VinylFace({
   alt,
   labelFocus = { x: 50, y: 50, scale: 1 },
   sheen = true,
+  sheenOpacity = 1,
   eager = false,
   className,
 }: VinylFaceProps) {
@@ -114,7 +117,7 @@ export function VinylFace({
       <span aria-hidden="true" style={grooves} />
       <span aria-hidden="true" style={bands} />
       <span aria-hidden="true" style={rim} />
-      {sheen ? <span aria-hidden="true" style={sheenLayer} /> : null}
+      {sheen ? <span aria-hidden="true" style={{ ...sheenLayer, opacity: sheenOpacity }} /> : null}
       <span style={labelBox}>
         <Image
           src={cover}

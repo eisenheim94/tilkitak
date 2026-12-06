@@ -3,15 +3,19 @@
 
 import * as React from "react"
 
-import { VinylFace, VINYL_FIELD_MASK } from "@/components/vinyl/vinyl-face"
+import { VinylFace } from "@/components/vinyl/vinyl-face"
+import { feedWheel, initialWheelGesture } from "@/components/ui/wheel-step"
 
 /*
  * Changes from the reference component (docs/reference/cd-prompt.txt):
  * - Items with `src` are drawn as vinyl by VinylFace: black grooved record, cover on a
  *   46% label, 2.4% spindle hole. The CD print, the arc text and the hub are not used for
  *   them. Items without `src` keep the generated art path, but its look is not maintained.
- * - `.dcc-edge` and `.dcc-disc` are dark with the spindle hole in their mask. The glint is
- *   white only and weaker (no rainbow).
+ * - The light is part of the record: VinylFace draws two fixed highlight wedges inside the
+ *   element that rolls and spins, so they turn with the record and never follow the pointer.
+ *   The `sheen` prop is their strength. The old moving glint overlay is gone.
+ * - A trackpad swipe moves exactly one record (`wheel-step.ts`).
+ * - `.dcc-edge` and `.dcc-disc` are dark with the spindle hole in their mask.
  * - `DiscCascadeItem.labelFocus` crops the cover on the label.
  * - Accessibility strings are Ukrainian.
  * - Project rules: square corners on the menu and buttons, hover styles only on fine
@@ -104,7 +108,7 @@ export type DiscCascadeCarouselProps = {
   roll?: number
   /** Seconds per idle revolution of the chosen disc. 0 stops it. */
   spin?: number
-  /** Strength of the moving glint, 0–1. */
+  /** Strength of the highlight drawn on each record, 0–1. */
   sheen?: number
   bounce?: number
   duration?: number
@@ -327,14 +331,6 @@ const CSS =
   "@keyframes dcc-spin{to{transform:rotate(1turn)}}" +
   ".dcc-idle>svg,.dcc-hub{position:absolute;inset:0;width:100%;height:100%;max-width:none;display:block;overflow:visible}" +
   ".dcc-hub{pointer-events:none}" +
-  // Two opposite white wedges, masked to the grooved field so the label stays clean. The
-  // opacity is --dcc-sheen (0.6 by default), so the peaks read at about .27 and .13.
-  ".dcc-sheen{position:absolute;inset:0;border-radius:50%;pointer-events:none;mix-blend-mode:screen;opacity:var(--dcc-sheen);" +
-  "-webkit-mask-image:" + VINYL_FIELD_MASK + ";mask-image:" + VINYL_FIELD_MASK + ";" +
-  "background:conic-gradient(from calc(var(--dcc-glint,0deg) + var(--dcc-px,0) * 70deg)," +
-  "transparent 0deg,rgba(255,255,255,.22) 8deg,rgba(255,255,255,.45) 20deg,rgba(255,255,255,.22) 34deg,transparent 58deg," +
-  "transparent 180deg,rgba(255,255,255,.11) 189deg,rgba(255,255,255,.22) 200deg,rgba(255,255,255,.11) 214deg,transparent 238deg,transparent 360deg)," +
-  "radial-gradient(circle at 32% 24%,rgba(255,255,255,.06),transparent 46%)}" +
   ".dcc-nav{position:absolute;top:calc(var(--dcc-pad) * .9);left:50%;transform:translateX(-50%);z-index:5;" +
   "display:flex;align-items:center;gap:clamp(12px,1.8cqw,22px);font-size:12px;white-space:nowrap}" +
   ".dcc-brand{font-weight:800;font-size:15px;letter-spacing:-.04em;margin-right:clamp(6px,1.4cqw,18px)}" +
@@ -394,7 +390,7 @@ const CSS =
   "@container (max-width:720px){.dcc-link{display:none}.dcc-rev+.dcc-rev{display:none}.dcc-hint{display:none}" +
   ".dcc-head{width:clamp(150px,44cqw,230px);top:calc(var(--dcc-pad) * 3.2)}.dcc-row:nth-child(n+3){display:none}}" +
   "@container (max-width:420px){.dcc-revs{bottom:calc(var(--dcc-pad) * 4.4)}}" +
-  "@media (prefers-reduced-motion:reduce){.dcc-root .dcc-idle{animation:none}.dcc-in,.dcc-list{animation:none}" +
+  "@media (prefers-reduced-motion:reduce){.dcc-root[data-spin] .dcc-idle{animation:none}.dcc-in,.dcc-list{animation:none}" +
   ".dcc-tilt,.dcc-btn,.dcc-link,.dcc-menubtn svg{transition:none}" +
   ".dcc-slide[data-active] .dcc-tilt{transform:none}}"
 
@@ -621,7 +617,7 @@ export default function DiscCascadeCarousel({
   tilt = -6,
   roll = 110,
   spin = 24,
-  sheen = 0.6,
+  sheen = 1,
   bounce = 0.22,
   duration = 0.9,
   loop = false,
@@ -671,7 +667,7 @@ export default function DiscCascadeCarousel({
     a: start, va: 0, b: start, vb: 0, target: start,
     raf: 0, last: 0, size: 300, reduced: false,
     drag: null as null | { id: number; x0: number; pos0: number; moved: boolean; samples: { t: number; x: number }[] },
-    clickBlock: false, wheel: 0, wheelAt: 0, stepAt: 0,
+    clickBlock: false, wheel: initialWheelGesture,
   }).current
   const cfg = React.useRef({ n, loop, spacing, rise, depth, yaw, fan, tilt, roll, bounce, duration })
   cfg.current = { n, loop, spacing, rise, depth, yaw, fan, tilt, roll, bounce, duration }
@@ -687,7 +683,6 @@ export default function DiscCascadeCarousel({
         "translate3d(calc(" + p.x.toFixed(4) + " * var(--dcc-s)), calc(" + p.y.toFixed(4) + " * var(--dcc-s)), calc(" +
         p.z.toFixed(4) + " * var(--dcc-s))) rotateZ(" + c.tilt + "deg) rotateY(" + p.yaw.toFixed(3) + "deg) rotateX(8deg)",
       roll: p.roll.toFixed(2) + "deg",
-      glint: (p.yaw * 3 + p.x * 40).toFixed(1) + "deg",
       zIndex: p.zIndex,
       opacity: p.opacity,
       hidden: p.hidden || p.opacity <= 0,
@@ -704,7 +699,6 @@ export default function DiscCascadeCarousel({
       el.style.opacity = t.opacity < 1 ? t.opacity.toFixed(3) : ""
       el.style.visibility = t.hidden ? "hidden" : ""
       el.style.setProperty("--dcc-roll", t.roll)
-      el.style.setProperty("--dcc-glint", t.glint)
     }
   }
 
@@ -815,15 +809,12 @@ export default function DiscCascadeCarousel({
     const onWheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
       e.preventDefault()
-      const now = performance.now()
-      if (now - E.wheelAt > 160) E.wheel = 0
-      E.wheelAt = now
-      E.wheel += e.deltaX
-      if (Math.abs(E.wheel) > 50 && now - E.stepAt > 320) {
+      // One swipe, one step: the inertia after the fingers lift is ignored.
+      const r = feedWheel(E.wheel, e.deltaX, performance.now())
+      E.wheel = r.g
+      if (r.step) {
         setStopped(true)
-        step(Math.sign(E.wheel))
-        E.wheel = 0
-        E.stepAt = now
+        step(r.step)
       }
     }
     el.addEventListener("wheel", onWheel, { passive: false })
@@ -874,7 +865,7 @@ export default function DiscCascadeCarousel({
     E.drag = { id: e.pointerId, x0: e.clientX, pos0: E.a, moved: false, samples: [{ t: e.timeStamp, x: e.clientX }] }
   }
   const onPointerMove = (e: React.PointerEvent) => {
-    // The glint and the chosen disc's lean follow a mouse, never a finger.
+    // The chosen disc's lean follows a mouse, never a finger.
     if (e.pointerType === "mouse" && !E.drag?.moved) {
       const st = stageRef.current?.getBoundingClientRect()
       const root = rootRef.current
@@ -975,7 +966,6 @@ export default function DiscCascadeCarousel({
           color,
           fontFamily: sans,
           ["--dcc-s" as string]: discSize,
-          ["--dcc-sheen" as string]: "" + sheen,
           ["--dcc-spin" as string]: spin + "s",
         } as React.CSSProperties
       }
@@ -1106,7 +1096,6 @@ export default function DiscCascadeCarousel({
                   opacity: t.opacity < 1 ? t.opacity : undefined,
                   visibility: t.hidden ? "hidden" : undefined,
                   ["--dcc-roll" as string]: t.roll,
-                  ["--dcc-glint" as string]: t.glint,
                 } as React.CSSProperties
               }
             >
@@ -1121,7 +1110,8 @@ export default function DiscCascadeCarousel({
                           cover={item.src}
                           alt={item.alt ?? item.title}
                           labelFocus={item.labelFocus}
-                          sheen={false}
+                          sheen
+                          sheenOpacity={sheen}
                           eager={Math.abs(i - start) <= 3}
                         />
                       ) : (
@@ -1135,7 +1125,6 @@ export default function DiscCascadeCarousel({
                     </span>
                   </span>
                   {item.src ? null : <Hub uid={id} />}
-                  <span className="dcc-sheen" />
                 </span>
               </span>
             </button>
