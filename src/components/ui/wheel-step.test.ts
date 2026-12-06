@@ -55,10 +55,10 @@ describe("feedWheel", () => {
     expect(play([...first, ...back]).steps).toEqual([1, -1]);
   });
 
-  it("ignores zero deltas", () => {
-    const r = feedWheel(initialWheelGesture, 0, 1000);
+  it("counts a zero delta as activity and changes nothing else", () => {
+    const r = feedWheel({ ...initialWheelGesture, acc: 20, lastAt: 1000 }, 0, 1100);
     expect(r.step).toBe(0);
-    expect(r.g).toBe(initialWheelGesture);
+    expect(r.g).toEqual({ ...initialWheelGesture, acc: 20, lastAt: 1100 });
   });
 
   describe("real trackpad streams", () => {
@@ -119,6 +119,40 @@ describe("feedWheel", () => {
       const first = [4, 12, 30, 45, 38, 30, 24, 19, 15, 12, 9, 7, 5, 4, 3, 2, 2, 1, 1];
       const back = [-10, -24, -40, -30, ...decay(30).map((d) => -d)];
       expect(play([...first, ...back]).steps).toEqual([1, -1]);
+    });
+
+    it("steps once when one sample mid-decay drops to 1", () => {
+      const s = swipe();
+      expect(s[7]).toBe(19);
+      s.splice(8, 0, 1); // a dropout where the stream is near 20
+      expect(play(s).steps).toEqual([1]);
+    });
+
+    it("steps once when one sample mid-decay drops to 3", () => {
+      const s = swipe();
+      s.splice(8, 0, 3);
+      expect(play(s).steps).toEqual([1]);
+    });
+
+    it("steps once when two samples of 15 appear in the tail", () => {
+      const s = swipe();
+      expect(s[13]).toBe(4);
+      s.splice(14, 0, 15, 15);
+      expect(play(s).steps).toEqual([1]);
+    });
+
+    it("does not treat a stream of zeros as quiet", () => {
+      const zeros = Array.from({ length: 10 }, () => 0);
+      expect(play([4, 12, 30, 45, ...zeros, 3, 2, 2, 1]).steps).toEqual([1]);
+      // 160 ms of zeros, then a tail big enough to make a step if the gesture had ended
+      expect(play([4, 12, 30, 45, ...zeros, 38, 30, 24, 19, 15, 12, 9, 7, 5, 4]).steps).toEqual([1]);
+    });
+
+    it("takes the peak of a new swipe from the larger sample of its first two", () => {
+      const first = [4, 12, 30, 45, 38, 30, 24, 19, 15, 12, 9, 7, 5, 4, 3, 3, 2];
+      const r = play([...first, 44, 30]);
+      expect(r.steps).toEqual([1, 1]);
+      expect(r.g.peak).toBe(44);
     });
   });
 });

@@ -12,8 +12,13 @@ export interface WheelGesture {
   locked: boolean;
   /** Highest absolute delta since the lock or since the previous peak. */
   peak: number;
-  /** Lowest absolute delta since the peak. Reset whenever a new peak is set. */
+  /**
+   * Lowest level of the stream since the peak, where a level is the larger of two consecutive
+   * absolute deltas, so one low sample cannot set it. Reset whenever a new peak is set.
+   */
   valley: number;
+  /** Absolute delta of the previous sample of a locked gesture. */
+  prevAbs: number;
   /** Signed sum of the run of consecutive samples that look like a new swipe. */
   run: number;
   /** Length of that run. */
@@ -26,6 +31,7 @@ export const initialWheelGesture: WheelGesture = {
   locked: false,
   peak: 0,
   valley: 0,
+  prevAbs: 0,
   run: 0,
   runN: 0,
 };
@@ -50,11 +56,13 @@ export function feedWheel(
   deltaX: number,
   now: number,
 ): { g: WheelGesture; step: -1 | 0 | 1 } {
-  if (deltaX === 0) return { g, step: 0 };
   const abs = Math.abs(deltaX);
 
   // A pause ends the gesture.
   const cur: WheelGesture = now - g.lastAt > WHEEL_QUIET_MS ? initialWheelGesture : g;
+
+  // A zero sample is activity (the stream is not quiet) and nothing else.
+  if (deltaX === 0) return { g: { ...cur, lastAt: now }, step: 0 };
 
   if (cur.locked) {
     const same = Math.sign(deltaX) === Math.sign(cur.acc);
@@ -69,19 +77,20 @@ export function feedWheel(
       const runN = continues ? cur.runN + 1 : 1;
       if (runN >= RUN_NEEDED) {
         // A new swipe: count only the samples that proved it, not the old gesture's tail.
-        return accumulate({ ...initialWheelGesture, lastAt: now }, run, abs, now);
+        // The first sample of the run is the previous one, so the peak is the larger of the two.
+        return accumulate({ ...initialWheelGesture, lastAt: now }, run, Math.max(abs, cur.prevAbs), abs, now);
       }
-      return { g: { ...cur, lastAt: now, run, runN }, step: 0 };
+      return { g: { ...cur, lastAt: now, prevAbs: abs, run, runN }, step: 0 };
     }
 
     // Still the same gesture: follow its decay, never step.
-    const next: WheelGesture = { ...cur, lastAt: now, run: 0, runN: 0 };
+    const next: WheelGesture = { ...cur, lastAt: now, prevAbs: abs, run: 0, runN: 0 };
     if (same) {
       if (abs > cur.peak) {
         next.peak = abs;
         next.valley = abs;
       } else {
-        next.valley = Math.min(cur.valley, abs);
+        next.valley = Math.min(cur.valley, Math.max(abs, cur.prevAbs));
       }
     }
     return { g: next, step: 0 };
@@ -89,20 +98,24 @@ export function feedWheel(
 
   // Unlocked: a reversal before the threshold starts the sum over.
   const reversed = cur.acc !== 0 && Math.sign(deltaX) !== Math.sign(cur.acc);
-  return accumulate(cur, reversed ? deltaX - cur.acc : deltaX, abs, now);
+  return accumulate(cur, reversed ? deltaX - cur.acc : deltaX, abs, abs, now);
 }
 
-/** Adds `delta` to the sum of `cur`, and locks with a step when the threshold is passed. */
+/**
+ * Adds `delta` to the sum of `cur`, and locks with a step when the threshold is passed.
+ * `peak` is the highest delta so far in the new gesture, `abs` the latest one.
+ */
 function accumulate(
   cur: WheelGesture,
   delta: number,
+  peak: number,
   abs: number,
   now: number,
 ): { g: WheelGesture; step: -1 | 0 | 1 } {
   const acc = cur.acc + delta;
   if (Math.abs(acc) > WHEEL_THRESHOLD) {
     return {
-      g: { acc, lastAt: now, locked: true, peak: abs, valley: abs, run: 0, runN: 0 },
+      g: { acc, lastAt: now, locked: true, peak, valley: abs, prevAbs: abs, run: 0, runN: 0 },
       step: acc > 0 ? 1 : -1,
     };
   }
