@@ -2,6 +2,8 @@
 
 import * as React from "react";
 
+import { VINYL_FIELD_MASK } from "@/components/vinyl/vinyl-face";
+
 type Mode = "stop" | "play" | "pause";
 
 /*
@@ -17,8 +19,8 @@ type Mode = "stop" | "play" | "pause";
  *   well shows the laser sled.
  * - The scene transform is constant: no pointer tilt. The lid is not interactive and
  *   `lidOpen` alone drives it. The volume knob is decorative and hidden from assistive tech.
- * - `showPrevKey` / `showNextKey` remove a key and close the gap. `discRef` and `playKeyRef`
- *   expose the platter and the play key to the parent.
+ * - `showPrevKey` / `showNextKey` remove a key and close the gap. `discRef` (a fixed wrapper
+ *   around the spinning record) and `playKeyRef` expose the platter and the play key.
  * - The LCD shows `lcdMessage` (blinking) or the track number and mm:ss. Under
  *   prefers-reduced-motion the platter does not rotate and the LCD keeps updating.
  * - Accessibility strings are Ukrainian. The reference removed the focus outline from the
@@ -37,7 +39,7 @@ export interface PortableCdPlayerProps {
   accentColor?: string;
   /** LCD digits. */
   lcdColor?: string;
-  /** Background behind the player. Leave it unset to follow the theme (bg-background); "transparent" drops it. */
+  /** Background behind the player. Default "transparent"; any CSS background value. */
   backgroundColor?: string;
   /** Wordmark on the lid. */
   brandName?: string;
@@ -65,7 +67,7 @@ export interface PortableCdPlayerProps {
   showPrevKey?: boolean;
   /** Render the next-track key. When false the key is removed and the gap closes. */
   showNextKey?: boolean;
-  /** The rotating platter element, for measuring its on-screen rect. */
+  /** The fixed (non-rotating) disc wrapper, for measuring the platter's on-screen rect. Its rect does not change while the record turns. */
   discRef?: React.Ref<HTMLDivElement>;
   /** The play key element. */
   playKeyRef?: React.Ref<HTMLDivElement>;
@@ -223,7 +225,15 @@ function KeyIcon({ kind, color }: { kind: string; color: string }) {
 
 /* -------------------------------- component -------------------------------- */
 
-const spinTransform = (deg: number) => `translateZ(${DISC_Z}px) rotateZ(${deg.toFixed(2)}deg)`;
+const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
+function subscribeReduced(onChange: () => void) {
+  const mq = window.matchMedia(REDUCED_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+const getReduced = () => window.matchMedia(REDUCED_QUERY).matches;
+
+const spinTransform = (deg: number) => `rotateZ(${deg.toFixed(2)}deg)`;
 
 function assignRef<T>(ref: React.Ref<T> | undefined, node: T | null) {
   if (typeof ref === "function") ref(node);
@@ -287,13 +297,14 @@ export function PortableCdPlayer({
   const angleRef = React.useRef(0);
   const omegaRef = React.useRef(0);
   const visibleRef = React.useRef(true);
-  const reducedRef = React.useRef(false);
   const audioRef = React.useRef<AudioContext | null>(null);
   const pressTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const live = React.useRef({ mode, degPerSec, clickSound });
+  const reduced = React.useSyncExternalStore(subscribeReduced, getReduced, () => false);
+
+  const live = React.useRef({ mode, degPerSec, clickSound, reduced });
   React.useEffect(() => {
-    live.current = { mode, degPerSec, clickSound };
+    live.current = { mode, degPerSec, clickSound, reduced };
   });
 
   /* ------------------------------ sound ------------------------------ */
@@ -343,10 +354,10 @@ export function PortableCdPlayer({
       const dt = Math.min(0.05, (now - last) / 1000);
       lastRef.current = now;
       const L = live.current;
-      const target = L.mode === "play" && !reducedRef.current ? 1 : 0;
+      const target = L.mode === "play" && !L.reduced ? 1 : 0;
       const rate = target > omegaRef.current ? 1.9 : 1.3;
       omegaRef.current += (target - omegaRef.current) * Math.min(1, dt * rate * 2);
-      if (Math.abs(target - omegaRef.current) < 0.003) omegaRef.current = target;
+      if (Math.abs(target - omegaRef.current) < 0.003 || L.reduced) omegaRef.current = target;
 
       angleRef.current = (angleRef.current + omegaRef.current * L.degPerSec * dt) % 360;
       if (spinRef.current) spinRef.current.style.transform = spinTransform(angleRef.current);
@@ -367,13 +378,18 @@ export function PortableCdPlayer({
 
   React.useEffect(() => {
     ensureLoop();
-  }, [mode, ensureLoop]);
+  }, [mode, reduced, ensureLoop]);
 
-  // The platter node is shared with the parent's ref and always starts at the current angle.
+  // The spinning element always starts at the current angle. The parent's discRef is on the fixed wrapper.
   const setSpinNode = React.useCallback(
     (node: HTMLDivElement | null) => {
       spinRef.current = node;
       if (node) node.style.transform = spinTransform(angleRef.current);
+    },
+    []
+  );
+  const setDiscNode = React.useCallback(
+    (node: HTMLDivElement | null) => {
       assignRef(discRef, node);
     },
     [discRef]
@@ -388,17 +404,9 @@ export function PortableCdPlayer({
   }, [blinking]);
   const blinkOn = !blinking || blinkPhase % 2 === 0;
 
-  // Reduced motion, cleanup
+  // Cleanup
   React.useEffect(() => {
-    const mq = typeof window !== "undefined" ? window.matchMedia?.("(prefers-reduced-motion: reduce)") : null;
-    reducedRef.current = !!mq?.matches;
-    const onChange = () => {
-      reducedRef.current = !!mq?.matches;
-      ensureLoop();
-    };
-    mq?.addEventListener?.("change", onChange);
     return () => {
-      mq?.removeEventListener?.("change", onChange);
       if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
       lastRef.current = null;
@@ -504,11 +512,11 @@ export function PortableCdPlayer({
   return (
     <div
       ref={rootRef}
-      className={["relative w-full overflow-hidden text-foreground", backgroundColor ? "" : "bg-background", className]
+      className={["relative w-full overflow-hidden text-foreground", className]
         .filter(Boolean)
         .join(" ")}
       style={{
-        background: backgroundColor || undefined,
+        background: backgroundColor,
         position: "relative",
         width: "100%",
         overflow: "hidden",
@@ -806,10 +814,12 @@ export function PortableCdPlayer({
                   transform: `translate3d(7px, 10px, ${FLOOR_Z + 0.4}px)`,
                 }}
               />
+              {/* The wrapper does not rotate: it is the button, the focus ring and the stable rect for discRef. */}
               <div
-                ref={setSpinNode}
+                ref={setDiscNode}
                 role="button"
                 tabIndex={lidOpen ? 0 : -1}
+                aria-hidden={lidOpen ? undefined : true}
                 aria-label={playing ? "Пауза" : "Грати платівку"}
                 onClick={() => pressDisc()}
                 onKeyDown={(e) => {
@@ -822,47 +832,52 @@ export function PortableCdPlayer({
                   width: R_DISC * 2,
                   height: R_DISC * 2,
                   borderRadius: "50%",
-                  overflow: "hidden",
                   cursor: "pointer",
-                  transform: spinTransform(0),
+                  transform: `translateZ(${DISC_Z}px)`,
                 }}
               >
-                {disc}
-                {/* spindle cap */}
+                <div
+                  ref={setSpinNode}
+                  style={{
+                    ...ABS,
+                    inset: 0,
+                    borderRadius: "50%",
+                    overflow: "hidden",
+                    transform: spinTransform(0),
+                  }}
+                >
+                  {disc}
+                  {/* spindle cap */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      ...ABS,
+                      left: R_DISC - 6,
+                      top: R_DISC - 6,
+                      width: 12,
+                      height: 12,
+                      borderRadius: "50%",
+                      background: "radial-gradient(circle at 38% 32%, #3a3c40, #0c0c0d 70%)",
+                      boxShadow: "inset 0 0 0 1px rgba(255,255,255,.14)",
+                      pointerEvents: "none",
+                    }}
+                  />
+                </div>
+                {/* white-only glare on the grooved field; the light does not turn with the record */}
                 <div
                   aria-hidden="true"
                   style={{
                     ...ABS,
-                    left: R_DISC - 6,
-                    top: R_DISC - 6,
-                    width: 12,
-                    height: 12,
+                    inset: 0,
                     borderRadius: "50%",
-                    background: "radial-gradient(circle at 38% 32%, #3a3c40, #0c0c0d 70%)",
-                    boxShadow: "inset 0 0 0 1px rgba(255,255,255,.14)",
                     pointerEvents: "none",
+                    background:
+                      "conic-gradient(from 305deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,.16) 9deg, rgba(255,255,255,0) 24deg, rgba(255,255,255,0) 180deg, rgba(255,255,255,.1) 189deg, rgba(255,255,255,0) 204deg)",
+                    WebkitMaskImage: VINYL_FIELD_MASK,
+                    maskImage: VINYL_FIELD_MASK,
                   }}
                 />
               </div>
-              {/* static rainbow reflection (light does not spin with the disc) */}
-              <div
-                style={{
-                  ...ABS,
-                  left: CX - R_DISC,
-                  top: CY - R_DISC,
-                  width: R_DISC * 2,
-                  height: R_DISC * 2,
-                  borderRadius: "50%",
-                  pointerEvents: "none",
-                  transform: `translateZ(${DISC_Z + 0.3}px)`,
-                  background: [
-                    "conic-gradient(from 305deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,.55) 7deg, rgba(255,255,255,0) 16deg, rgba(255,255,255,0) 180deg, rgba(255,255,255,.35) 187deg, rgba(255,255,255,0) 196deg)",
-                    "conic-gradient(from 200deg, rgba(255,255,255,0) 0deg, rgba(255,60,160,.28) 14deg, rgba(255,210,60,.32) 27deg, rgba(60,255,170,.28) 40deg, rgba(60,150,255,.3) 54deg, rgba(170,80,255,.2) 66deg, rgba(255,255,255,0) 82deg, rgba(255,255,255,0) 180deg, rgba(255,60,160,.2) 194deg, rgba(255,210,60,.24) 207deg, rgba(60,255,170,.2) 220deg, rgba(60,150,255,.24) 234deg, rgba(255,255,255,0) 252deg)",
-                  ].join(", "),
-                  WebkitMaskImage: "radial-gradient(circle at center, transparent 6px, #000 7px)",
-                  maskImage: "radial-gradient(circle at center, transparent 6px, #000 7px)",
-                }}
-              />
             </>
           )}
 
@@ -1122,7 +1137,7 @@ export function PortableCdPlayer({
                   height: KEY_H,
                   cursor: "pointer",
                   transform: `translateZ(${z}px)`,
-                  transition: "transform 90ms ease-out",
+                  transition: reduced ? "none" : "transform 90ms ease-out",
                 }}
               >
                 {Array.from({ length: 6 }, (_, i) => (
@@ -1222,9 +1237,11 @@ export function PortableCdPlayer({
               height: LID_L,
               transformOrigin: "50% 0",
               transform: `translateZ(${H + 0.8}px) rotateX(${lidOpen ? LID_OPEN_DEG : 0}deg)`,
-              transition: lidOpen
-                ? "transform 900ms cubic-bezier(0.23, 1, 0.32, 1)"
-                : "transform 450ms cubic-bezier(0.77, 0, 0.175, 1)",
+              transition: reduced
+                ? "none"
+                : lidOpen
+                  ? "transform 900ms cubic-bezier(0.23, 1, 0.32, 1)"
+                  : "transform 450ms cubic-bezier(0.77, 0, 0.175, 1)",
             }}
           >
             {/* outer face */}
