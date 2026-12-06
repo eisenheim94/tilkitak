@@ -55,11 +55,11 @@ export function Newsletter() {
   // than the top one: the air around the content then looks even.
   return (
     <section id="newsletter" className="mt-10 bg-surface pt-16 pb-8 md:mt-16 md:pt-24 md:pb-16">
-      <div className="container-page grid items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
+      <div className="container-page flex flex-col gap-8">
         <Reveal as="h2" className="font-display text-3xl leading-[1.05] tracking-[-0.03em] text-balance md:text-4xl">
           {newsletter.heading}
         </Reveal>
-        <Reveal delay={50} className="flex min-h-[7rem] flex-col justify-center">
+        <Reveal delay={50} className="flex min-h-[7rem] max-w-xl flex-col justify-center">
           {status === "success" ? null : (
             <form noValidate onSubmit={onSubmit}>
               <Label htmlFor={inputId} className="mb-3">
@@ -81,7 +81,7 @@ export function Newsletter() {
                   }}
                   aria-invalid={invalid || undefined}
                   aria-describedby={invalid ? errorId : undefined}
-                  className="h-12 flex-1 border-subtle px-4 aria-invalid:border-accent aria-invalid:text-accent"
+                  className="h-12 border-subtle sm:flex-1 px-4 aria-invalid:border-accent aria-invalid:text-accent"
                 />
                 <Button
                   type="submit"

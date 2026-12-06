@@ -46,8 +46,9 @@ const TILES: Record<string, Tile> = {
 };
 
 export function Formats() {
+  // First section after the hero: the hero has no padding of its own, so this one takes the full gap.
   return (
-    <section className="section-y">
+    <section className="pt-20 pb-10 md:pt-32 md:pb-16">
       <div className="container-page">
         <Reveal as="h2" className={sectionHeading}>
           Каталог товарів

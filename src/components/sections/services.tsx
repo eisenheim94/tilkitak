@@ -13,7 +13,7 @@ export function Services() {
 
   return (
     <section id="services" className="section-y lg:pl-(--page-gutter)">
-      <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
+      <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
         <div className="container-page lg:p-0">
           <Reveal as="h2" className={sectionHeading}>
             {nbspBeforeDash(services.heading)}

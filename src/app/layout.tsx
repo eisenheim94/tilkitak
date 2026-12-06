@@ -45,12 +45,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body
         className={`${display.variable} ${onest.variable} ${jetbrainsMono.variable} min-h-[100dvh] bg-background text-foreground font-sans antialiased`}
       >
-        <a
-          href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-(--z-toast) focus:bg-foreground focus:px-4 focus:py-3 focus:text-sm focus:font-medium focus:text-background"
-        >
-          Перейти до вмісту
-        </a>
         <PlaybackProvider>
           <CartProvider>
             {children}

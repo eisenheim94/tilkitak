@@ -85,7 +85,7 @@ export function NewArrivals() {
         </div>
       </div>
 
-      <Reveal className="mt-10 md:mt-14">
+      <Reveal delay={50} className="mt-10 md:mt-14">
         <div
           ref={scrollerRef}
           role="region"
@@ -104,7 +104,7 @@ export function NewArrivals() {
       </Reveal>
 
       <div className="container-page mt-10 md:mt-14">
-        <Reveal>
+        <Reveal delay={100}>
           <a
             href={links.newReleases}
             target="_blank"

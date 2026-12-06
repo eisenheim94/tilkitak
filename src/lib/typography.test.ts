@@ -18,6 +18,16 @@ describe("nbspBeforeDash", () => {
     expect(nbspBeforeDash("а — б")).toContain("— б");
   });
 
+  it("binds a dash that comes after a line break", () => {
+    expect(nbspBeforeDash("перший рядок\n — другий")).toBe("перший рядок\n\u00A0— другий");
+  });
+
+  it("leaves a dash that already has a no-break space before it unchanged", () => {
+    const text = "Records\u00A0— лейбл";
+    expect(nbspBeforeDash(text)).toBe(text);
+    expect(nbspBeforeDash(nbspBeforeDash("а — б"))).toBe("а\u00A0— б");
+  });
+
   it("leaves hyphens, dashes without a space before them and plain text alone", () => {
     expect(nbspBeforeDash("кінець-кінців")).toBe("кінець-кінців");
     expect(nbspBeforeDash("а—б")).toBe("а—б");

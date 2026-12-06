@@ -3,14 +3,21 @@ import { footer } from "@/data/site";
 import { SocialIcon, socialLabel } from "./social-icon";
 import { externalProps, iconLink, textLink } from "./styles";
 
-// Intrinsic sizes of the files in public/site, so the images reserve their box before loading.
-// The filter pulls each mark into the palette: Visa as a flat light silhouette,
-// Mastercard in two light greys (grayscale, low contrast, lifted) so both circles stay light
-// and their overlap stays visible; a plain invert leaves the right circle dark.
-const PAYMENT_SIZE: Record<string, { width: number; height: number; filter: string }> = {
-  Visa: { width: 1920, height: 620, filter: "brightness-0 invert" },
-  Mastercard: { width: 1000, height: 618, filter: "grayscale contrast-50 brightness-[2.2]" },
-};
+// Intrinsic size of the Visa file in public/site, so the image reserves its box before loading.
+// The filter pulls it into the palette as a flat light silhouette.
+const VISA_SIZE = { width: 1920, height: 620 };
+
+// Mastercard is drawn with two overlapping circles instead of its file: no CSS filter makes
+// both circles of the red and orange original light and still shows the overlap. It is a brand
+// mark, not UI, so the circles are the one place the radius rule makes an exception.
+function MastercardMark() {
+  return (
+    <span role="img" aria-label="Mastercard" className="relative block h-[22px] w-9">
+      <span className="absolute top-0 left-0 size-[22px] rounded-full bg-muted opacity-70" />
+      <span className="absolute top-0 left-3.5 size-[22px] rounded-full bg-foreground opacity-45" />
+    </span>
+  );
+}
 
 export function Footer() {
   return (
@@ -58,13 +65,17 @@ export function Footer() {
           <ul className="flex items-center gap-6">
             {footer.payments.map((p) => (
               <li key={p.name} className="flex">
-                <Image
-                  src={p.src}
-                  alt={p.name}
-                  width={PAYMENT_SIZE[p.name].width}
-                  height={PAYMENT_SIZE[p.name].height}
-                  className={`h-[22px] w-auto opacity-70 ${PAYMENT_SIZE[p.name].filter}`}
-                />
+                {p.name === "Mastercard" ? (
+                  <MastercardMark />
+                ) : (
+                  <Image
+                    src={p.src}
+                    alt={p.name}
+                    width={VISA_SIZE.width}
+                    height={VISA_SIZE.height}
+                    className="h-[22px] w-auto opacity-70 brightness-0 invert"
+                  />
+                )}
               </li>
             ))}
           </ul>
