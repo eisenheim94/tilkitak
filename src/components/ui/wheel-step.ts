@@ -1,39 +1,46 @@
 // One trackpad swipe, one step. A two-finger swipe on a trackpad keeps sending wheel events
 // for about a second after the fingers lift (inertia), so a plain "step every time the sum
-// passes a threshold" fires twice. After a step the gesture is locked: further samples are
-// ignored until the stream stops, or clearly starts a new swipe.
+// passes a threshold" fires twice. After a step the gesture is locked and stays locked until
+// the stream goes quiet, reverses, or decays and then rises again in the same direction.
 
 export interface WheelGesture {
   /** Signed sum of the horizontal deltas of this gesture. Kept after a step, for its sign. */
   acc: number;
   /** Time of the last sample, ms. */
   lastAt: number;
-  /** Absolute delta of the last sample. */
-  lastAbs: number;
   /** A step has been taken in this gesture. */
   locked: boolean;
-  /** Largest absolute delta seen since the lock. */
+  /** Highest absolute delta since the lock or since the previous peak. */
   peak: number;
-  /** Smallest absolute delta seen since the lock, the bottom of the decay. */
+  /** Lowest absolute delta since the peak. Reset whenever a new peak is set. */
   valley: number;
+  /** Signed sum of the run of consecutive samples that look like a new swipe. */
+  run: number;
+  /** Length of that run. */
+  runN: number;
 }
 
 export const initialWheelGesture: WheelGesture = {
   acc: 0,
   lastAt: 0,
-  lastAbs: 0,
   locked: false,
   peak: 0,
   valley: 0,
+  run: 0,
+  runN: 0,
 };
 
 /** Sum of deltas that makes a step. */
 export const WHEEL_THRESHOLD = 50;
 /** No sample for this long ends a gesture, ms. */
 export const WHEEL_QUIET_MS = 120;
-/** An opposite-signed sample at least this big starts a new swipe. */
+/** An opposite-signed sample counts toward a reversal only at this size or more. */
 export const WHEEL_REVERSAL_MIN = 8;
-/** A locked stream that rises above `valley * RISE_FACTOR + RISE_MARGIN` is a new swipe. */
+/** Consecutive samples needed to call a reversal or a new swipe. */
+const RUN_NEEDED = 2;
+/** The stream must fall to this share of its peak before a rise can be a new swipe. */
+const DECAY_TO = 0.5;
+/** A rise is a new swipe only above `valley * RISE_FACTOR + RISE_MARGIN`. */
 const RISE_FACTOR = 1.5;
 const RISE_MARGIN = 8;
 
@@ -47,38 +54,57 @@ export function feedWheel(
   const abs = Math.abs(deltaX);
 
   // A pause ends the gesture.
-  let cur: WheelGesture =
-    now - g.lastAt > WHEEL_QUIET_MS ? { ...initialWheelGesture } : g;
+  const cur: WheelGesture = now - g.lastAt > WHEEL_QUIET_MS ? initialWheelGesture : g;
 
   if (cur.locked) {
-    const reversed = Math.sign(deltaX) !== Math.sign(cur.acc) && abs >= WHEEL_REVERSAL_MIN;
-    const rising = abs > cur.valley * RISE_FACTOR + RISE_MARGIN;
-    if (!reversed && !rising) {
-      return {
-        g: {
-          ...cur,
-          lastAt: now,
-          lastAbs: abs,
-          peak: Math.max(cur.peak, abs),
-          valley: Math.min(cur.valley, abs),
-        },
-        step: 0,
-      };
+    const same = Math.sign(deltaX) === Math.sign(cur.acc);
+    const reversal = !same && abs >= WHEEL_REVERSAL_MIN;
+    const rise =
+      same && cur.valley <= cur.peak * DECAY_TO && abs > cur.valley * RISE_FACTOR + RISE_MARGIN;
+
+    if (reversal || rise) {
+      // Consecutive samples of one kind. A run of the other sign starts over.
+      const continues = cur.runN > 0 && Math.sign(cur.run) === Math.sign(deltaX);
+      const run = continues ? cur.run + deltaX : deltaX;
+      const runN = continues ? cur.runN + 1 : 1;
+      if (runN >= RUN_NEEDED) {
+        // A new swipe: count only the samples that proved it, not the old gesture's tail.
+        return accumulate({ ...initialWheelGesture, lastAt: now }, run, abs, now);
+      }
+      return { g: { ...cur, lastAt: now, run, runN }, step: 0 };
     }
-    // A new swipe: start counting from this sample.
-    cur = { ...initialWheelGesture };
+
+    // Still the same gesture: follow its decay, never step.
+    const next: WheelGesture = { ...cur, lastAt: now, run: 0, runN: 0 };
+    if (same) {
+      if (abs > cur.peak) {
+        next.peak = abs;
+        next.valley = abs;
+      } else {
+        next.valley = Math.min(cur.valley, abs);
+      }
+    }
+    return { g: next, step: 0 };
   }
 
-  // A reversal before the threshold also starts over.
-  const acc = Math.sign(deltaX) !== Math.sign(cur.acc) && cur.acc !== 0 ? deltaX : cur.acc + deltaX;
+  // Unlocked: a reversal before the threshold starts the sum over.
+  const reversed = cur.acc !== 0 && Math.sign(deltaX) !== Math.sign(cur.acc);
+  return accumulate(cur, reversed ? deltaX - cur.acc : deltaX, abs, now);
+}
+
+/** Adds `delta` to the sum of `cur`, and locks with a step when the threshold is passed. */
+function accumulate(
+  cur: WheelGesture,
+  delta: number,
+  abs: number,
+  now: number,
+): { g: WheelGesture; step: -1 | 0 | 1 } {
+  const acc = cur.acc + delta;
   if (Math.abs(acc) > WHEEL_THRESHOLD) {
     return {
-      g: { acc, lastAt: now, lastAbs: abs, locked: true, peak: abs, valley: abs },
+      g: { acc, lastAt: now, locked: true, peak: abs, valley: abs, run: 0, runN: 0 },
       step: acc > 0 ? 1 : -1,
     };
   }
-  return {
-    g: { acc, lastAt: now, lastAbs: abs, locked: false, peak: 0, valley: 0 },
-    step: 0,
-  };
+  return { g: { ...initialWheelGesture, acc, lastAt: now }, step: 0 };
 }
