@@ -43,14 +43,14 @@ import { feedWheel, initialWheelGesture } from "@/components/ui/wheel-step"
  */
 
 export type DiscCredit = {
-  /** Small caps on the left, e.g. "Directed by". */
+  /** Small caps on the left, e.g. "Mastered by" or "Pressed at". */
   label: string
   /** Right-aligned. An array stacks one per line. */
   value: string | string[]
 }
 
 export type DiscReview = {
-  /** Who said it, e.g. "The Evening Ledger". */
+  /** Who said it, e.g. the name of a music magazine or a radio show. */
   source: string
   quote: string
   /** 0–5. Default 5. */
@@ -60,6 +60,8 @@ export type DiscReview = {
 export type DiscPattern = "sunburst" | "rings" | "halftone" | "horizon" | "stripes" | "eclipse" | "mosaic"
 
 export type DiscCascadeItem = {
+  /** A stable identity for the record (for example its slug), written to the slide as `data-id`. */
+  id?: string
   /** The release title: the big serif headline, and the disc print unless `label` says otherwise. */
   title: string
   credits?: DiscCredit[]
@@ -305,7 +307,7 @@ const CSS =
   ".dcc-root[data-dragging],.dcc-root[data-dragging] .dcc-slide{cursor:grabbing}" +
   ".dcc-frame{position:absolute;inset:calc(var(--dcc-pad) * .45);pointer-events:none;z-index:1;" +
   "border:1px solid color-mix(in oklab,currentColor 14%,transparent)}" +
-  ".dcc-stage{position:absolute;left:50%;top:52%;width:var(--dcc-s);aspect-ratio:1/1;" +
+  ".dcc-stage{position:absolute;left:50%;top:calc(52% + var(--dcc-shift,0px));width:var(--dcc-s);aspect-ratio:1/1;" +
   "transform:translate(-50%,-50%);perspective:calc(var(--dcc-s) * 3.2)}" +
   ".dcc-slide{position:absolute;inset:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;" +
   "border-radius:50%;cursor:pointer;will-change:transform;transform-style:preserve-3d;" +
@@ -1083,6 +1085,7 @@ export default function DiscCascadeCarousel({
               type="button"
               className="dcc-slide"
               data-active={isActive ? "" : undefined}
+              data-id={item.id}
               tabIndex={isActive ? 0 : -1}
               aria-roledescription="slide"
               aria-label={i + 1 + " з " + n + ": " + item.title}

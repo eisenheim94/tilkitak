@@ -34,10 +34,10 @@
   }
 }
 
-/* On a short wide screen the cascade's records sit lower (the carousel puts them at 52% of its
-   height; --shelf-shift is set by the shelf from lg up), clear of the text over its top left. */
-.hero-stage .dcc-stage {
-  top: calc(52% + var(--shelf-shift, 0px));
+/* The carousel's arrows end on the page container's right edge, like everything else on the page
+   (the carousel puts them one padding in from the edge of the stage). */
+.hero-stage .dcc-ctl {
+  right: var(--page-gutter);
 }
 
 /* ---------- Shelf layers: resting state is the shelf; the base transition is the way back ---------- */
@@ -139,12 +139,8 @@
 /* ---------- The record's flight ---------- */
 
 /* The chosen record lifts off the shelf as its flying copy appears, so it does not leave with the cascade. */
-.hero-stage[data-flight] .dcc-slide[data-active] {
+.hero-stage[data-flight] [data-id][data-active] {
   opacity: 0 !important;
-}
-/* The real record and its shadow stay mounted (so the image is decoded) but unseen until the copy lands. */
-.hero-stage [data-empty-well] {
-  visibility: hidden;
 }
 
 /* ---------- Reduced motion: no travel, a plain 200 ms cross-fade ---------- */

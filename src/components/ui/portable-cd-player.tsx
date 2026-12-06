@@ -20,6 +20,8 @@ type Mode = "stop" | "play" | "pause";
  * - The scene transform is constant: no pointer tilt. The lid is not interactive: only the
  *   `lidOpen` prop moves it, and the key that opened it in the reference is now the eject key.
  *   The volume knob is decorative and hidden from assistive tech.
+ * - `wellEmpty` hides the record and its shadow while keeping them mounted (for a flying copy of
+ *   the record to land in the well).
  * - `showPrevKey` / `showNextKey` remove a key and close the gap. `discRef` (a fixed wrapper
  *   around the spinning record) and `playKeyRef` expose the platter and the play key.
  * - The LCD shows `lcdMessage` (blinking) or the track number and mm:ss. Under
@@ -72,6 +74,8 @@ export interface PortableCdPlayerProps {
   discRef?: React.Ref<HTMLDivElement>;
   /** The play key element. */
   playKeyRef?: React.Ref<HTMLDivElement>;
+  /** Hide the record and its drop shadow (`visibility: hidden`, they stay mounted, so `discRef` keeps its rect) and leave the well empty. */
+  wellEmpty?: boolean;
   onPlayPause?: () => void;
   onNext?: () => void;
   onPrev?: () => void;
@@ -263,6 +267,7 @@ export function PortableCdPlayer({
   showNextKey = true,
   discRef,
   playKeyRef,
+  wellEmpty = false,
   onPlayPause,
   onNext,
   onPrev,
@@ -813,6 +818,7 @@ export function PortableCdPlayer({
                   background: "rgba(0,0,0,.6)",
                   filter: "blur(6px)",
                   transform: `translate3d(7px, 10px, ${FLOOR_Z + 0.4}px)`,
+                  visibility: wellEmpty ? "hidden" : undefined,
                 }}
               />
               {/* The wrapper does not rotate: it is the button, the focus ring and the stable rect for discRef. */}
@@ -835,6 +841,7 @@ export function PortableCdPlayer({
                   borderRadius: "50%",
                   cursor: "pointer",
                   transform: `translateZ(${DISC_Z}px)`,
+                  visibility: wellEmpty ? "hidden" : undefined,
                 }}
               >
                 <div

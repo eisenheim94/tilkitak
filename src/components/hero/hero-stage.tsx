@@ -8,9 +8,13 @@ import type { FlightSpec } from "./flight-geometry";
 import { measureFlight, warnFlight } from "./measure-flight";
 import { NowPlayingAnnouncer, PlayerView } from "./player-view";
 import { ShelfView } from "./shelf-view";
+import { registerPlayKey } from "./stage-focus";
 import "./stage-motion.css";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
+/** The sticky header hides this much of the top of the viewport (the stage's scroll-mt matches it). */
+const HEADER_PX = 68;
 
 /** The longest the player's layers take to leave (the cross-fade under reduced motion is shorter). */
 const LEAVE_MS = 300;
@@ -48,7 +52,7 @@ function stageShare(stage: HTMLElement): number {
  * The stage clips what travels out of it.
  */
 export function HeroStage() {
-  const { state, release, back } = usePlayback();
+  const { state, release, mode, back } = usePlayback();
   const inPlayer = state.view === "player";
   const stageRef = useRef<HTMLElement>(null);
 
@@ -85,17 +89,18 @@ export function HeroStage() {
 
     if (state.view === "player") {
       const stage = stageRef.current;
-      const slide = activeSlideRef.current;
       const disc = discRef.current;
       if (window.matchMedia(REDUCED_MOTION).matches || !release) return;
+      // The record's own slide, found by its id. The shelf follows a record chosen elsewhere
+      // with a delay: fly only once that slide is the chosen one on the shelf.
+      const slide = stage?.querySelector<HTMLElement>(`[data-id="${release.slug}"]`) ?? null;
       if (!stage || !slide || !disc) {
         warnFlight(
-          `no flight: ${[!slide && "active slide", !disc && "platter (discRef)"].filter(Boolean).join(" and ")} not found`,
+          `no flight: ${[!slide && `slide with data-id "${release.slug}"`, !disc && "platter (discRef)"].filter(Boolean).join(" and ")} not found`,
         );
         return;
       }
-      // The shelf follows a record chosen elsewhere with a delay: fly only from the record's own slide.
-      if (!slide.getAttribute("aria-label")?.endsWith(`: ${release.title}`)) return;
+      if (!slide.hasAttribute("data-active")) return;
       const spec = measureFlight(stage, slide, disc);
       if (spec) setFlight(spec);
       return;
@@ -104,7 +109,7 @@ export function HeroStage() {
     // Back with the top of the stage scrolled away: bring it into view, so the visitor lands on
     // the shelf and the page does not seem to jump when the tall player view collapses.
     const stage = stageRef.current;
-    if (stage && stage.getBoundingClientRect().top < 0) {
+    if (stage && stage.getBoundingClientRect().top < HEADER_PX) {
       const reduced = window.matchMedia(REDUCED_MOTION).matches;
       stage.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
     }
@@ -115,16 +120,11 @@ export function HeroStage() {
     }
   }, [state.view, release]);
 
-  // While the copy is on its way, the real record and its shadow stay in the well but unseen.
-  useLayoutEffect(() => {
-    if (!flight || landed) return;
-    const platter = discRef.current;
-    const parts = [platter, platter?.previousElementSibling ?? null];
-    for (const part of parts) part?.setAttribute("data-empty-well", "");
-    return () => {
-      for (const part of parts) part?.removeAttribute("data-empty-well");
-    };
-  }, [flight, landed]);
+  // Lets the now-playing bar send focus to the play key.
+  useEffect(() => {
+    registerPlayKey(playKeyRef);
+    return () => registerPlayKey(null);
+  }, []);
 
   // The way in has settled: focus moves to the play key, unless the visitor has moved focus
   // somewhere since the choice (focus is then on the body or still where the choice left it).
@@ -178,6 +178,7 @@ export function HeroStage() {
       id="stage"
       data-view={state.view}
       data-status={state.status}
+      data-mode={mode}
       data-flight={flight ? (landed ? "landed" : "flying") : undefined}
       aria-label="Нові релізи"
       className="hero-stage relative grid min-h-[calc(100dvh-68px)] scroll-mt-[68px] overflow-clip *:col-start-1 *:row-start-1"
@@ -199,7 +200,12 @@ export function HeroStage() {
         }}
         className={cn(!inPlayer && "pointer-events-none", collapsed && !inPlayer && "max-h-0 overflow-hidden")}
       >
-        <PlayerView discRef={discRef} playKeyRef={playKeyRef} />
+        <PlayerView
+          discRef={discRef}
+          playKeyRef={playKeyRef}
+          // While the copy is on its way, the real record and its shadow stay in the well but unseen.
+          wellEmpty={flight !== null && !landed}
+        />
       </div>
       <NowPlayingAnnouncer />
       {flight && release ? (

@@ -12,6 +12,7 @@ const display = "var(--font-display), ui-sans-serif, system-ui, sans-serif";
 const sans = "var(--font-onest), ui-sans-serif, system-ui, sans-serif";
 
 const items = cascadeReleases.map((p) => ({
+  id: p.slug,
   title: p.title,
   src: p.cover,
   labelFocus: p.labelFocus,
@@ -65,7 +66,7 @@ export function ShelfView({ activeSlideRef }: ShelfViewProps) {
   useLayoutEffect(() => {
     if (!activeSlideRef) return;
     activeSlideRef.current =
-      carouselBoxRef.current?.querySelector<HTMLElement>(".dcc-slide[data-active]") ?? null;
+      carouselBoxRef.current?.querySelector<HTMLElement>("[data-id][data-active]") ?? null;
   }, [index, activeSlideRef]);
 
   const release = cascadeReleases[index];
@@ -75,9 +76,9 @@ export function ShelfView({ activeSlideRef }: ShelfViewProps) {
       className={cn(
         "relative flex grow flex-col justify-center lg:block",
         // From lg the text sits over the cascade. On a short screen the records sit lower by
-        // --shelf-shift (see stage-motion.css; nothing on a tall screen) and are limited by the
+        // --dcc-shift (the carousel's own hook; nothing on a tall screen) and are limited by the
         // height as well as the width, so the previous record never reaches the buttons.
-        "lg:[--shelf-shift:clamp(0px,calc((960px-100dvh)*0.53),72px)]",
+        "lg:[--dcc-shift:clamp(0px,calc((960px-100dvh)*0.53),72px)]",
         "[--shelf-h:clamp(340px,calc(100dvh-68px-17rem),520px)] lg:[--shelf-h:calc(100dvh-68px)]",
         "[--shelf-disc:clamp(220px,62vw,340px)] lg:[--shelf-disc:clamp(170px,min(50vmin,38vw,calc(var(--shelf-h)*0.8)),420px)]",
       )}
@@ -86,7 +87,7 @@ export function ShelfView({ activeSlideRef }: ShelfViewProps) {
         {/* The light behind the cascade is its own layer, so it can travel at its own pace. */}
         <div
           aria-hidden="true"
-          className="st-light absolute inset-0 bg-[radial-gradient(ellipse_62%_50%_at_50%_52%,var(--color-surface-2),var(--color-background))]"
+          className="st-light absolute inset-0 bg-[radial-gradient(ellipse_62%_50%_at_50%_calc(52%+var(--dcc-shift,0px)),var(--color-surface-2),var(--color-background))]"
         />
         <div className="st-cascade relative">
           <DiscCascadeCarousel
@@ -116,7 +117,7 @@ export function ShelfView({ activeSlideRef }: ShelfViewProps) {
         </div>
       </div>
 
-      <div className="st-text pointer-events-none px-5 pt-6 pb-10 lg:absolute lg:top-20 lg:left-10 xl:top-24 lg:w-[min(26rem,46%)] lg:p-0">
+      <div className="st-text pointer-events-none px-(--page-gutter) pt-6 pb-10 lg:absolute lg:top-20 lg:left-(--page-gutter) xl:top-24 lg:w-[min(26rem,46%)] lg:p-0">
         <div key={release.slug} className="animate-in duration-200 ease-(--ease-out) fade-in">
           <p className="font-mono text-xs tracking-[0.14em] text-subtle uppercase">Нові релізи</p>
           <h1

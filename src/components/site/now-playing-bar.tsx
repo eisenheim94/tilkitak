@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ArrowUpIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react";
 import { usePlayback } from "@/components/playback/playback-provider";
 import { useElapsedMs } from "@/components/playback/use-elapsed";
+import { focusPlayKey } from "@/components/hero/stage-focus";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -66,6 +67,9 @@ export function NowPlayingBar() {
     document
       .getElementById("stage")
       ?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    // The bar goes inert once the stage is in view, which would drop the focus the button holds:
+    // hand it to the play key now, without moving the page.
+    focusPlayKey();
   };
 
   return (

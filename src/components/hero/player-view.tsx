@@ -36,10 +36,12 @@ function StagePlayer({
   size,
   discRef,
   playKeyRef,
+  wellEmpty,
 }: {
   size: number;
   discRef?: RefObject<HTMLDivElement | null>;
   playKeyRef?: RefObject<HTMLDivElement | null>;
+  wellEmpty?: boolean;
 }) {
   const { state, release, lcdMessage, canPrev, canNext, togglePlay, next, prev, back } =
     usePlayback();
@@ -58,6 +60,7 @@ function StagePlayer({
       showNextKey={canNext}
       discRef={discRef}
       playKeyRef={playKeyRef}
+      wellEmpty={wellEmpty}
       disc={
         release ? (
           <VinylFace
@@ -82,27 +85,29 @@ interface PlayerViewProps {
   discRef?: RefObject<HTMLDivElement | null>;
   /** The play key, which gets focus when the way in has settled. */
   playKeyRef?: RefObject<HTMLDivElement | null>;
+  /** The record is on its way from the shelf: keep the well empty. */
+  wellEmpty?: boolean;
 }
 
 /** The record player on the left, the release panel on the right (one column below lg). */
-export function PlayerView({ discRef, playKeyRef }: PlayerViewProps) {
+export function PlayerView({ discRef, playKeyRef, wellEmpty }: PlayerViewProps) {
   const { release, back } = usePlayback();
   const columnRef = useRef<HTMLDivElement>(null);
   const size = usePlayerSize(columnRef);
 
   return (
-    <div className="relative flex h-full flex-col justify-center px-5 pt-14 pb-8 md:px-10">
+    <div className="relative flex h-full flex-col justify-center pt-14 pb-8">
       {/* The layer is the wrapper, so the button keeps its own transitions. */}
-      <div className="st-back absolute top-4 left-3 md:left-8">
+      <div className="st-back absolute top-4 left-[calc(var(--page-gutter)-0.5625rem)]">
         <Button variant="ghost" size="sm" onClick={back}>
           <ArrowLeftIcon aria-hidden data-icon="inline-start" />
           До платівок
         </Button>
       </div>
 
-      <div className="mx-auto grid w-full max-w-[1280px] items-center gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)] lg:gap-12">
+      <div className="container-page grid items-center gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)] lg:gap-12">
         <div ref={columnRef} className="st-player flex min-w-0 justify-center">
-          <StagePlayer size={size} discRef={discRef} playKeyRef={playKeyRef} />
+          <StagePlayer size={size} discRef={discRef} playKeyRef={playKeyRef} wellEmpty={wellEmpty} />
         </div>
         <ReleasePanel release={release} />
       </div>
