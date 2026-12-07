@@ -8,6 +8,7 @@ import DiscCascadeCarousel from "@/components/ui/disc-cascade-carousel";
 import { CASCADE_START, cascadeReleases } from "@/data/products";
 import { surfaceOf } from "@/components/vinyl/surface";
 import { formatPrice } from "@/lib/format";
+import { useBlurSwap } from "./use-blur-swap";
 import { cn } from "@/lib/utils";
 
 const display = "var(--font-display), ui-sans-serif, system-ui, sans-serif";
@@ -59,6 +60,7 @@ export function ShelfView({ activeSlideRef, recordOut = false }: ShelfViewProps)
   const [index, setIndex] = useState(() => indexOfSlug(state.slug) ?? indexOfSlug(CASCADE_START) ?? 0);
   const [seenSlug, setSeenSlug] = useState(state.slug);
   const carouselBoxRef = useRef<HTMLDivElement>(null);
+  const swapRef = useRef<HTMLDivElement>(null);
 
   // Adjusting state while rendering: the provider's choice moved, so the shelf follows it.
   if (state.slug !== seenSlug) {
@@ -75,6 +77,8 @@ export function ShelfView({ activeSlideRef, recordOut = false }: ShelfViewProps)
   }, [index, activeSlideRef]);
 
   const release = cascadeReleases[index];
+  // The title and the line under it change through blur; the buttons always act on the chosen record.
+  const shown = useBlurSwap(release, swapRef);
 
   return (
     <div
@@ -134,45 +138,45 @@ export function ShelfView({ activeSlideRef, recordOut = false }: ShelfViewProps)
       </div>
 
       <div className="st-text pointer-events-none px-(--page-gutter) pt-6 pb-10 lg:absolute lg:top-20 lg:left-(--page-gutter) xl:top-24 lg:w-[min(26rem,46%)] lg:p-0">
-        <div key={release.slug} className="animate-in duration-200 ease-(--ease-out) fade-in">
-          <p className="font-mono text-xs tracking-[0.14em] text-subtle uppercase">Нові релізи</p>
+        <p className="font-mono text-xs tracking-[0.14em] text-subtle uppercase">Нові релізи</p>
+        <div ref={swapRef} className="mt-3">
           <h1
             className={cn(
-              "mt-3 font-display leading-[1.05] font-bold tracking-[-0.02em] break-normal hyphens-none text-balance",
-              titleSize(release.title),
+              "font-display leading-[1.05] font-bold tracking-[-0.02em] break-normal hyphens-none text-balance",
+              titleSize(shown.title),
             )}
           >
-            {release.title}
+            {shown.title}
           </h1>
           <p className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-[13px] text-muted">
-            {release.artist ? (
+            {shown.artist ? (
               <>
-                <span>{release.artist}</span>
+                <span>{shown.artist}</span>
                 <Rule />
               </>
             ) : null}
             <span>Вініл</span>
-            {release.priceUah !== undefined ? (
+            {shown.priceUah !== undefined ? (
               <>
                 <Rule />
-                <span>{formatPrice(release.priceUah)}</span>
+                <span>{formatPrice(shown.priceUah)}</span>
               </>
             ) : null}
           </p>
-          <div className="pointer-events-auto mt-6 flex w-fit flex-wrap gap-3">
-            <Button onClick={() => select(release.slug)}>
-              <PlayIcon aria-hidden weight="fill" data-icon="inline-start" />
-              Поставити платівку
-            </Button>
-            <a
-              href={release.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({ variant: "secondary" })}
-            >
-              Детальніше
-            </a>
-          </div>
+        </div>
+        <div className="pointer-events-auto mt-6 flex w-fit flex-wrap gap-3">
+          <Button onClick={() => select(release.slug)}>
+            <PlayIcon aria-hidden weight="fill" data-icon="inline-start" />
+            Поставити платівку
+          </Button>
+          <a
+            href={release.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            Детальніше
+          </a>
         </div>
       </div>
     </div>
