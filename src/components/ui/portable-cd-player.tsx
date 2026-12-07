@@ -14,7 +14,11 @@ type Mode = "stop" | "play" | "pause";
  *   props and the four keys and the disc report presses through `onEject`, `onPrev`, `onNext`
  *   and `onPlayPause`. The internal mode, track and clock state, the TRACKS table and the
  *   sled tracking are gone. The frame loop only spins the platter: it eases angular speed
- *   toward `rpm * 6` degrees per second while playing and toward 0 otherwise.
+ *   toward `rpm * 6` degrees per second while playing and toward 0 otherwise. Once full speed is
+ *   reached it hands the turn to an endless compositor animation and stops, so a playing record
+ *   costs the main thread nothing per frame (on a phone, a frame loop here made the browser
+ *   rebuild its layer tree every frame). Any change (pause, reduced motion, an emptied well, the
+ *   player leaving the screen) reads the angle back and the loop goes on from there.
  * - The platter renders the `disc` node (a vinyl record from VinylFace) in one rotating,
  *   round, clipped element with a small spindle cap. The silver base, the printed label and
  *   the clamp hub are gone, and so is every "digital audio" / CD text. Without `disc` the
@@ -319,6 +323,11 @@ export function PortableCdPlayer({
   const angleRef = React.useRef(0);
   const omegaRef = React.useRef(0);
   const visibleRef = React.useRef(true);
+  // At full speed the turn is handed to a compositor animation, so a playing record costs the main
+  // thread nothing per frame: the angle it started from and its period.
+  const spinAnimRef = React.useRef<Animation | null>(null);
+  const spinFromRef = React.useRef(0);
+  const spinMsRef = React.useRef(0);
   const audioRef = React.useRef<AudioContext | null>(null);
   const pressTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -371,7 +380,29 @@ export function PortableCdPlayer({
   }, []);
 
   /* ---------------------------- animation ---------------------------- */
+  // Ends the compositor turn and leaves the record at the angle it had reached, still at full speed,
+  // for the frame loop to take over from there without a jump.
+  const settleSpin = React.useCallback(() => {
+    const anim = spinAnimRef.current;
+    if (!anim) return;
+    const period = spinMsRef.current;
+    const t = Number(anim.currentTime ?? 0);
+    angleRef.current = (spinFromRef.current + ((t % period) / period) * 360) % 360;
+    anim.cancel();
+    spinAnimRef.current = null;
+    if (spinRef.current) spinRef.current.style.transform = spinTransform(angleRef.current);
+  }, []);
+
   const ensureLoop = React.useCallback(() => {
+    const steadyNow = () => {
+      const L = live.current;
+      return L.mode === "play" && !L.reduced && !L.wellEmpty && L.degPerSec > 0 && visibleRef.current;
+    };
+    if (spinAnimRef.current) {
+      if (steadyNow() && spinMsRef.current === 360000 / live.current.degPerSec) return;
+      settleSpin();
+    }
+
     function frame(now: number) {
       const last = lastRef.current ?? now;
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -381,7 +412,22 @@ export function PortableCdPlayer({
       const next = stepSpin({ angle: angleRef.current, omega: omegaRef.current }, input, dt);
       angleRef.current = next.angle;
       omegaRef.current = next.omega;
-      if (spinRef.current) spinRef.current.style.transform = spinTransform(angleRef.current);
+      const el = spinRef.current;
+      if (el) el.style.transform = spinTransform(angleRef.current);
+
+      // Full speed reached: one endless turn on the compositor from here, and no more frames.
+      if (next.omega === 1 && steadyNow() && el && typeof el.animate === "function") {
+        const period = 360000 / L.degPerSec;
+        spinFromRef.current = angleRef.current;
+        spinMsRef.current = period;
+        spinAnimRef.current = el.animate(
+          [{ transform: spinTransform(angleRef.current) }, { transform: spinTransform(angleRef.current + 360) }],
+          { duration: period, iterations: Infinity },
+        );
+        rafRef.current = null;
+        lastRef.current = null;
+        return;
+      }
 
       if (isSpinBusy(next, input) && visibleRef.current) {
         rafRef.current = requestAnimationFrame(frame);
@@ -394,11 +440,13 @@ export function PortableCdPlayer({
       lastRef.current = null;
       rafRef.current = requestAnimationFrame(frame);
     }
-  }, []);
+  }, [settleSpin]);
 
-  React.useEffect(() => {
+  // Before paint: an emptied well stops the turn in the same task in which the flight measured the
+  // record's angle, so the copy lands on exactly that angle.
+  React.useLayoutEffect(() => {
     ensureLoop();
-  }, [mode, reduced, wellEmpty, ensureLoop]);
+  }, [mode, reduced, wellEmpty, degPerSec, ensureLoop]);
 
   // The spinning element always starts at the current angle. The parent's discRef is on the fixed wrapper.
   const setSpinNode = React.useCallback(
@@ -430,6 +478,8 @@ export function PortableCdPlayer({
       if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
       lastRef.current = null;
+      spinAnimRef.current?.cancel();
+      spinAnimRef.current = null;
       if (pressTimer.current) clearTimeout(pressTimer.current);
       audioRef.current?.close().catch(() => {});
     };
@@ -442,7 +492,8 @@ export function PortableCdPlayer({
     if (typeof IntersectionObserver !== "undefined") {
       io = new IntersectionObserver(([entry]) => {
         visibleRef.current = entry.isIntersecting;
-        if (entry.isIntersecting) ensureLoop();
+        // Off screen the turn stops (and its angle is kept); back on screen it picks up again.
+        ensureLoop();
       });
       io.observe(el);
     }

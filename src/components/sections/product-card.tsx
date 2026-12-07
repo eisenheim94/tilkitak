@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import Image from "next/image";
 import { ArrowUpRightIcon, HeartIcon, PlayIcon } from "@phosphor-icons/react";
-import { usePlayback } from "@/components/playback/playback-provider";
+import { usePlaybackActions } from "@/components/playback/playback-provider";
 import { Button } from "@/components/ui/button";
 import { BADGE_LABEL, type Product, type ProductKind } from "@/data/types";
 import { formatPrice } from "@/lib/format";
@@ -28,7 +28,8 @@ function BadgeChip({ label }: { label: string }) {
 }
 
 export function ProductCard({ product, className }: { product: Product; className?: string }) {
-  const { select } = usePlayback();
+  // Actions only: a card does not show playback, so the embed's reports never re-render it.
+  const { select } = usePlaybackActions();
   const [favorite, setFavorite] = useState(false);
   const titleId = useId();
 

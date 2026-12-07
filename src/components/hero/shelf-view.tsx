@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { PlayIcon } from "@phosphor-icons/react";
 import { usePlayback } from "@/components/playback/playback-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -13,6 +13,11 @@ import { cn } from "@/lib/utils";
 
 const display = "var(--font-display), ui-sans-serif, system-ui, sans-serif";
 const sans = "var(--font-onest), ui-sans-serif, system-ui, sans-serif";
+
+// Memoised with stable props, so the playback reports that re-render the shelf's text leave the
+// twelve sleeves alone.
+const Cascade = memo(DiscCascadeCarousel);
+const NO_NAV: never[] = [];
 
 const items = cascadeReleases.map((p) => ({
   id: p.slug,
@@ -77,6 +82,14 @@ export function ShelfView({ activeSlideRef, recordOut = false }: ShelfViewProps)
   }, [index, activeSlideRef]);
 
   const release = cascadeReleases[index];
+  const inPlayer = state.view === "player";
+  // The shelf stays live for a moment after a choice (while the sleeve slides off): not twice.
+  const onSelect = useCallback(
+    (_: unknown, i: number) => {
+      if (!inPlayer) select(cascadeReleases[i].slug);
+    },
+    [inPlayer, select],
+  );
   // The title and the line under it change through blur; the buttons always act on the chosen record.
   const shown = useBlurSwap(release, swapRef);
 
@@ -99,7 +112,7 @@ export function ShelfView({ activeSlideRef, recordOut = false }: ShelfViewProps)
           className="st-light absolute inset-0 bg-[radial-gradient(ellipse_62%_50%_at_50%_calc(52%+var(--dcc-shift,0px)),var(--color-surface-2),var(--color-background))]"
         />
         <div className="st-cascade relative">
-          <DiscCascadeCarousel
+          <Cascade
             items={items}
             height="var(--shelf-h)"
             discSize="var(--shelf-disc)"
@@ -107,10 +120,7 @@ export function ShelfView({ activeSlideRef, recordOut = false }: ShelfViewProps)
             autoplay={0}
             index={index}
             onIndexChange={setIndex}
-            // The shelf stays live for a moment after a choice (while the sleeve slides off): not twice.
-            onSelect={(_, i) => {
-              if (state.view !== "player") select(cascadeReleases[i].slug);
-            }}
+            onSelect={onSelect}
             pulledId={recordOut ? state.slug : null}
             // The chosen record turns slowly, a turn in 6 s, under the pointer or all the time on a
             // touch screen: a record being shown, not played.
@@ -120,7 +130,7 @@ export function ShelfView({ activeSlideRef, recordOut = false }: ShelfViewProps)
             spacing={1.4}
             rise={0.3}
             brand=""
-            nav={[]}
+            nav={NO_NAV}
             indexLabel="Усі релізи"
             details={false}
             reviews={false}

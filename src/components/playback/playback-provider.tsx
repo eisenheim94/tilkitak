@@ -26,16 +26,20 @@ import {
   type PlaybackState,
 } from "@/lib/playback/types";
 
-export interface PlaybackApi {
-  state: PlaybackState;
-  mode: SoundMode; // effectiveMode(state)
-  release: Product | null;
+/** What a visitor can do. Stable for the life of the page: reading only these never re-renders. */
+export interface PlaybackActions {
   /** Must be called synchronously inside a user click. */
   select(slug: string): void;
   back(): void;
   togglePlay(): void;
   next(): void;
   prev(): void;
+}
+
+export interface PlaybackApi extends PlaybackActions {
+  state: PlaybackState;
+  mode: SoundMode; // effectiveMode(state)
+  release: Product | null;
   /** False only in silent mode with no site track list. */
   canNext: boolean;
   /** As canNext, and false in Spotify modes when SPOTIFY_PREV_SUPPORTED is false. */
@@ -44,6 +48,7 @@ export interface PlaybackApi {
 }
 
 const PlaybackContext = createContext<PlaybackApi | null>(null);
+const ActionsContext = createContext<PlaybackActions | null>(null);
 const HostContext = createContext<((el: HTMLElement | null) => void) | null>(null);
 
 const EMBED_HEIGHT = 352;
@@ -228,22 +233,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
 
   const mode = effectiveMode(state);
 
-  const api = useMemo<PlaybackApi>(() => {
-    const release = state.slug ? (findProduct(state.slug) ?? null) : null;
-    // A silent record has no current track, so there is nothing to skip to.
-    const skipAvailable = mode !== "silent";
-    let lcdMessage: string | null = null;
-    if (mode !== "silent") {
-      if (state.status === "starting" || (state.status === "blocked" && state.engine === "loading")) {
-        lcdMessage = "LOAD";
-      } else if (state.status === "blocked" && state.engine === "ready") {
-        lcdMessage = "PLAY";
-      }
-    }
-    return {
-      state,
-      mode,
-      release,
+  // The actions read the state through stateRef, so they never change: consumers that only act
+  // (the product cards) are not re-rendered by the embed's reports every second.
+  const actions = useMemo<PlaybackActions>(
+    () => ({
       select(slug) {
         const p = findProduct(slug);
         if (!p) return;
@@ -270,17 +263,47 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       prev() {
         send({ type: "prev-pressed", now: performance.now() });
       },
+    }),
+    [send, clearStartTimer],
+  );
+
+  const api = useMemo<PlaybackApi>(() => {
+    const release = state.slug ? (findProduct(state.slug) ?? null) : null;
+    // A silent record has no current track, so there is nothing to skip to.
+    const skipAvailable = mode !== "silent";
+    let lcdMessage: string | null = null;
+    if (mode !== "silent") {
+      if (state.status === "starting" || (state.status === "blocked" && state.engine === "loading")) {
+        lcdMessage = "LOAD";
+      } else if (state.status === "blocked" && state.engine === "ready") {
+        lcdMessage = "PLAY";
+      }
+    }
+    return {
+      state,
+      mode,
+      release,
+      ...actions,
       canNext: skipAvailable,
       canPrev: skipAvailable && SPOTIFY_PREV_SUPPORTED,
       lcdMessage,
     };
-  }, [state, mode, send, clearStartTimer]);
+  }, [state, mode, actions]);
 
   return (
     <HostContext.Provider value={registerHost}>
-      <PlaybackContext.Provider value={api}>{children}</PlaybackContext.Provider>
+      <ActionsContext.Provider value={actions}>
+        <PlaybackContext.Provider value={api}>{children}</PlaybackContext.Provider>
+      </ActionsContext.Provider>
     </HostContext.Provider>
   );
+}
+
+/** The actions alone: for components that act on playback but do not show it. */
+export function usePlaybackActions(): PlaybackActions {
+  const ctx = useContext(ActionsContext);
+  if (!ctx) throw new Error("usePlaybackActions must be used inside PlaybackProvider");
+  return ctx;
 }
 
 export function usePlayback(): PlaybackApi {

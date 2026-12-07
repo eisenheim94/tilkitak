@@ -62,6 +62,12 @@ export function HeroStage() {
   const [collapsed, setCollapsed] = useState(true);
   if (inPlayer && collapsed) setCollapsed(false);
 
+  // Under the player the shelf sleeps once it has faded out: kept as it is, but neither drawn nor
+  // composited. Its sleeves are dozens of 3D layers a phone would otherwise carry on every frame.
+  // Going back wakes it in the same render, so its layers start their way back from where they are.
+  const [asleep, setAsleep] = useState(false);
+  if (!inPlayer && asleep) setAsleep(false);
+
   // The chosen record's slide, the platter and the play key, for the flight and for focus.
   const activeSlideRef = useRef<HTMLElement | null>(null);
   const discRef = useRef<HTMLDivElement | null>(null);
@@ -208,7 +214,22 @@ export function HeroStage() {
       className="hero-stage relative grid min-h-[calc(100dvh-68px)] scroll-mt-[68px] overflow-clip *:col-start-1 *:row-start-1"
     >
       {/* Keeps its height and its place while the stage grows for the player view. */}
-      <div inert={inPlayer && !entering} className="flex min-h-[calc(100dvh-68px)] flex-col self-start">
+      <div
+        inert={inPlayer && !entering}
+        onTransitionEnd={(e) => {
+          if (
+            inPlayer &&
+            e.propertyName === "opacity" &&
+            (e.target as Element).classList.contains("st-cascade")
+          ) {
+            setAsleep(true);
+          }
+        }}
+        className={cn(
+          "flex min-h-[calc(100dvh-68px)] flex-col self-start",
+          asleep && "[content-visibility:hidden]",
+        )}
+      >
         {/* While a copy flies, it moves the shelf's sleeve itself; once it has gone, the shelf's record stays hidden. */}
         <ShelfView activeSlideRef={activeSlideRef} recordOut={inPlayer && flight === null} />
       </div>

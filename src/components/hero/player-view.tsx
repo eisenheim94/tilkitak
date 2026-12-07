@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { usePlayback } from "@/components/playback/playback-provider";
 import { useElapsedMs } from "@/components/playback/use-elapsed";
@@ -33,6 +33,10 @@ function usePlayerSize(ref: RefObject<HTMLElement | null>): number {
 }
 
 /** Own component so the four ticks a second re-render the player only, not the panel. */
+// Memoised: the LCD's four ticks a second re-render StagePlayer, and the player itself only when
+// what it shows has changed (the second on the clock, the track, the mode).
+const Player = memo(PortableCdPlayer);
+
 function StagePlayer({
   size,
   discRef,
@@ -52,8 +56,23 @@ function StagePlayer({
 
   const mode = state.status === "playing" ? "play" : state.status === "paused" ? "pause" : "stop";
 
+  const disc = useMemo(
+    () =>
+      release ? (
+        <VinylFace
+          cover={release.cover}
+          surface={surfaceOf(release)}
+          alt={release.title}
+          labelFocus={release.labelFocus}
+          sheen={false}
+          eager
+        />
+      ) : undefined,
+    [release],
+  );
+
   return (
-    <PortableCdPlayer
+    <Player
       size={size}
       mode={mode}
       elapsedSec={Math.floor(elapsedMs / 1000)}
@@ -67,18 +86,7 @@ function StagePlayer({
       playKeyRef={playKeyRef}
       shadowRef={shadowRef}
       wellEmpty={wellEmpty}
-      disc={
-        release ? (
-          <VinylFace
-            cover={release.cover}
-            surface={surfaceOf(release)}
-            alt={release.title}
-            labelFocus={release.labelFocus}
-            sheen={false}
-            eager
-          />
-        ) : undefined
-      }
+      disc={disc}
       onPlayPause={togglePlay}
       onNext={next}
       onPrev={prev}
