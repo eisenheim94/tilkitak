@@ -333,8 +333,8 @@ const CSS =
   "cursor:pointer;will-change:transform;transform-style:preserve-3d;--dcc-peek:.12;--dcc-pull:0;" +
   "-webkit-tap-highlight-color:transparent}" +
   ".dcc-tilt{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.7,.2,1)}" +
-  ".dcc-slide[data-active] .dcc-tilt{transform:translateZ(var(--dcc-lift,0px)) " +
-  "rotateX(calc(var(--dcc-py,0) * -12deg)) rotateY(calc(var(--dcc-px,0) * 12deg))}" +
+  // The lean that follows the pointer is written on the chosen slide's .dcc-tilt itself (see `lean`).
+  ".dcc-slide[data-active] .dcc-tilt{transform:translateZ(var(--dcc-lift,0px))}" +
   "@media (hover:hover) and (pointer:fine){.dcc-slide[data-active]:hover{--dcc-lift:calc(var(--dcc-s) * .05)}}" +
   ".dcc-shade{position:absolute;inset:0;border-radius:50%;pointer-events:none;" +
   "transform:translate3d(0,7%,-18px) scale(.97);" +
@@ -387,7 +387,6 @@ const CSS =
   ".dcc-edge{transform:translateZ(-4px);background:linear-gradient(160deg,#343434,#161616 55%,#2b2b2b)}" +
   ".dcc-disc{overflow:hidden;background:#0c0c0c}" +
   ".dcc-roll,.dcc-idle{position:absolute;inset:0;border-radius:50%}" +
-  ".dcc-roll{transform:rotate(var(--dcc-roll,0deg))}" +
   ".dcc-root[data-spin] .dcc-idle{animation:dcc-spin var(--dcc-spin) linear infinite;animation-play-state:paused}" +
   "@media (hover:hover) and (pointer:fine){.dcc-root[data-spin] .dcc-slide[data-active]:hover .dcc-idle{animation-play-state:running}}" +
   ".dcc-root[data-spin] .dcc-slide[data-active]:focus-visible .dcc-idle{animation-play-state:running}" +
@@ -747,6 +746,7 @@ export default function DiscCascadeCarousel({
   const stageRef = React.useRef(null as HTMLDivElement | null)
   const menuRef = React.useRef(null as HTMLDivElement | null)
   const slideRefs = React.useRef([] as (HTMLButtonElement | null)[])
+  const rollRefs = React.useRef([] as (HTMLSpanElement | null)[])
 
   // The engine keeps its state in refs and reads them during render to place each disc before
   // the first frame. That is deliberate here, so the refs rule is off for these lines only.
@@ -783,11 +783,21 @@ export default function DiscCascadeCarousel({
       const el = slideRefs.current[i]
       if (!el) continue
       const t = styleFor(i, E.a, E.b)
+      // A slide out of the cascade's reach is taken out of rendering altogether, and left alone
+      // while it is: hidden with visibility it kept its dozen 3D layers, which Safari updated on
+      // every frame of motion all the same.
+      if (t.hidden) {
+        if (el.style.display !== "none") el.style.display = "none"
+        continue
+      }
+      if (el.style.display) el.style.display = ""
       el.style.transform = t.transform
       el.style.zIndex = "" + t.zIndex
       el.style.opacity = t.opacity < 1 ? t.opacity.toFixed(3) : ""
-      el.style.visibility = t.hidden ? "hidden" : ""
-      el.style.setProperty("--dcc-roll", t.roll)
+      // Straight on the element that turns: a custom property on the slide would restyle its whole
+      // subtree every frame, and Safari then re-composites all of the cascade's 3D layers.
+      const roll = rollRefs.current[i]
+      if (roll) roll.style.transform = "rotate(" + t.roll + ")"
     }
   }
 
@@ -947,6 +957,76 @@ export default function DiscCascadeCarousel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, active, autoplay])
 
+  // ---- lean ---------------------------------------------------------------------------
+  // The chosen record leans toward the mouse and rises a little under it. While the mouse is over
+  // the cascade the lean is eased here, a frame at a time, and written as a transform on that
+  // slide's .dcc-tilt alone, with its CSS transition off; the loop stops once the lean has caught
+  // up. Two things it replaces made Safari stutter: custom properties on the root restyled every
+  // element of the cascade on each move, and a CSS transition restarted on each move, which Safari
+  // could only follow once the mouse stopped. When the mouse leaves, or another record is chosen,
+  // the slide is handed back to CSS, whose transition takes it back to rest.
+  const LEAN_S = 0.12
+  const LIFT_S = 0.15
+  const leaning = React.useRef<HTMLElement | null>(null)
+  const leanAt = React.useRef<{ cx: number; cy: number } | null>(null)
+  const leanNow = React.useRef({ x: 0, y: 0, lift: 0 })
+  const leanFrame = React.useRef({ raf: 0, last: 0 })
+  const unlean = () => {
+    cancelAnimationFrame(leanFrame.current.raf)
+    leanFrame.current = { raf: 0, last: 0 }
+    const el = leaning.current
+    if (el) {
+      el.style.transform = ""
+      el.style.transition = ""
+    }
+    leaning.current = null
+  }
+  const leanStep = (now: number) => {
+    const f = leanFrame.current
+    const el = leaning.current
+    const at = leanAt.current
+    if (!el || !at) {
+      f.raf = 0
+      return
+    }
+    const dt = Math.min(0.05, f.last ? (now - f.last) / 1000 : 1 / 60)
+    f.last = now
+    const lift = el.parentElement?.matches(":hover") ? 1 : 0
+    const c = leanNow.current
+    const k = 1 - Math.exp(-dt / LEAN_S)
+    const kl = 1 - Math.exp(-dt / LIFT_S)
+    c.x += (at.cx - c.x) * k
+    c.y += (at.cy - c.y) * k
+    c.lift += (lift - c.lift) * kl
+    el.style.transform =
+      "translateZ(calc(var(--dcc-s) * " + (0.05 * c.lift).toFixed(4) + ")) rotateX(" + (c.y * -12).toFixed(2) +
+      "deg) rotateY(" + (c.x * 12).toFixed(2) + "deg)"
+    const settled = Math.abs(at.cx - c.x) < 0.002 && Math.abs(at.cy - c.y) < 0.002 && Math.abs(lift - c.lift) < 0.002
+    f.raf = settled ? 0 : requestAnimationFrame(leanStep)
+    if (settled) f.last = 0
+  }
+  const lean = (index: number, cx: number, cy: number) => {
+    leanAt.current = { cx, cy }
+    const tilt = slideRefs.current[index]?.querySelector<HTMLElement>(".dcc-tilt") ?? null
+    if (leaning.current !== tilt) unlean()
+    if (!tilt || E.reduced) return
+    if (!leaning.current) {
+      // Taken from rest (or from its hover lift), so it does not jump.
+      leaning.current = tilt
+      tilt.style.transition = "none"
+      leanNow.current = { x: 0, y: 0, lift: tilt.parentElement?.matches(":hover") ? 1 : 0 }
+    }
+    if (!leanFrame.current.raf) leanFrame.current.raf = requestAnimationFrame(leanStep)
+  }
+  // A new chosen record takes the lean at once, as it did when the lean lived on the root.
+  React.useEffect(() => {
+    const at = leanAt.current
+    if (at) lean(active, at.cx, at.cy)
+    else unlean()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active])
+  React.useEffect(() => () => cancelAnimationFrame(leanFrame.current.raf), [])
+
   // ---- pointer ------------------------------------------------------------------------
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || !n) return
@@ -957,12 +1037,10 @@ export default function DiscCascadeCarousel({
     // The chosen disc's lean follows a mouse, never a finger.
     if (e.pointerType === "mouse" && !E.drag?.moved) {
       const st = stageRef.current?.getBoundingClientRect()
-      const root = rootRef.current
-      if (st && root) {
+      if (st) {
         const cx = Math.max(-1, Math.min(1, (e.clientX - (st.left + st.width / 2)) / st.width))
         const cy = Math.max(-1, Math.min(1, (e.clientY - (st.top + st.height / 2)) / st.height))
-        root.style.setProperty("--dcc-px", cx.toFixed(3))
-        root.style.setProperty("--dcc-py", cy.toFixed(3))
+        lean(active, cx, cy)
       }
     }
     const d = E.drag
@@ -1009,8 +1087,8 @@ export default function DiscCascadeCarousel({
     setTarget(releaseTarget(E.a, v, cfg.current.n, cfg.current.loop))
   }
   const onPointerLeave = () => {
-    rootRef.current?.style.setProperty("--dcc-px", "0")
-    rootRef.current?.style.setProperty("--dcc-py", "0")
+    unlean()
+    leanAt.current = null
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -1186,8 +1264,7 @@ export default function DiscCascadeCarousel({
                   transform: t.transform,
                   zIndex: t.zIndex,
                   opacity: t.opacity < 1 ? t.opacity : undefined,
-                  visibility: t.hidden ? "hidden" : undefined,
-                  ["--dcc-roll" as string]: t.roll,
+                  display: t.hidden ? "none" : undefined,
                 } as React.CSSProperties
               }
             >
@@ -1197,7 +1274,13 @@ export default function DiscCascadeCarousel({
                   {item.src ? <span className="dcc-rsh" /> : null}
                   <span className="dcc-edge" />
                   <span className="dcc-disc">
-                    <span className="dcc-roll">
+                    <span
+                      className="dcc-roll"
+                      ref={(el) => {
+                        rollRefs.current[i] = el
+                      }}
+                      style={{ transform: "rotate(" + t.roll + ")" }}
+                    >
                       <span className="dcc-idle" style={{ fontFamily: display }}>
                         {item.src ? (
                           <VinylFace
