@@ -11,6 +11,7 @@ import {
   IDENTITY,
   placeFromChain,
   removeLayerOffset,
+  sleeveExitShift,
   type ChainLink,
   type FlightSpec,
   type Matrix4,
@@ -99,6 +100,30 @@ function placeRecord(shape: HTMLElement, name: string): Placement {
 }
 
 /**
+ * Puts the record group of a sleeved slide where the record has left its sleeve, runs `measure`,
+ * and puts it back, all before the next paint. Returns the measurement and the group's two
+ * transforms, for the real record's slide out of the sleeve. The group's own transition is held
+ * off while it moves and until the browser has seen it back in place, so putting it back starts
+ * no transition (a transition would override the slide-out animation).
+ */
+function measureOutOfSleeve<T>(
+  group: HTMLElement,
+  measure: () => T,
+): { result: T; exit: { from: string; to: string } } {
+  const from = getComputedStyle(group).transform;
+  const out = new DOMMatrix(from === "none" ? undefined : from);
+  out.m41 = sleeveExitShift(group.parentElement?.offsetWidth ?? 0, group.offsetLeft);
+  const to = out.toString();
+  group.style.transition = "none";
+  group.style.transform = to;
+  const result = measure();
+  group.style.removeProperty("transform");
+  void getComputedStyle(group).transform;
+  group.style.removeProperty("transition");
+  return { result, exit: { from, to } };
+}
+
+/**
  * Measures both ends of the flight, in the stage's coordinates, or returns null when there is
  * nothing to fly (the shelf is not on screen, or a part is missing).
  *
@@ -118,7 +143,13 @@ export function measureFlight(
 
   const slideDisc = slide.querySelector<HTMLElement>(".dcc-disc");
   if (!slideDisc) warnFlight("the active slide has no .dcc-disc; measuring the slide itself");
-  const from = placeRecord(slideDisc ?? slide, "shelf record");
+  // A record in a sleeve is measured where it will be once it has slid out: the copy takes over there.
+  const group = slide.querySelector<HTMLElement>(".dcc-rec");
+  const sleeved = group !== null && slideDisc !== null && slide.querySelector(".dcc-sleeve") !== null;
+  const shelf = sleeved
+    ? measureOutOfSleeve(group, () => placeRecord(slideDisc, "shelf record"))
+    : { result: placeRecord(slideDisc ?? slide, "shelf record"), exit: undefined };
+  const from = shelf.result;
   let to = placeRecord(disc, "platter");
 
   const layer = stage.querySelector<HTMLElement>(".st-player");
@@ -146,5 +177,6 @@ export function measureFlight(
     fromAngle: angleOf(slide.querySelector(".dcc-roll")) + angleOf(slide.querySelector(".dcc-idle")),
     toAngle: angleOf(disc.firstElementChild),
     fromOpacity: Number.isFinite(fromOpacity) ? fromOpacity : 1,
+    sleeveExit: shelf.exit,
   };
 }

@@ -12,6 +12,10 @@ interface FlyingVinylProps {
   shadowRef?: RefObject<HTMLDivElement | null>;
   /** The real record in the well: it fades in under the copy just before the copy fades out. */
   discRef?: RefObject<HTMLDivElement | null>;
+  /** The record group in the chosen sleeve on the shelf (with `spec.sleeveExit`): it slides out, then hands over to the copy. */
+  shelfRecordRef?: RefObject<HTMLElement | null>;
+  /** The copy has taken over from the record that slid out of its sleeve (at once when there is no sleeve). */
+  onHandover?: () => void;
   /** The copy has reached the well. The real record is shown from here on. */
   onLand: () => void;
   /** The copy may be removed: the real record has been on screen for two frames. */
@@ -20,6 +24,14 @@ interface FlyingVinylProps {
 
 const FLIGHT_DELAY_MS = 80;
 const FLIGHT_MS = 720;
+
+/**
+ * A record in a sleeve first slides out of it on the shelf: the real record, so the sleeve still
+ * covers it, while the rest of the stage waits (stage-motion.css, `data-sleeve-exit`). The copy then
+ * appears over it, still, and the real one fades; then the flight starts as usual.
+ */
+const SLEEVE_EXIT_MS = 240;
+const HANDOVER_MS = 60;
 
 /** The copy shows at the cascade's current opacity and is fully opaque this long after it starts. */
 const FADE_IN_MS = 120;
@@ -45,7 +57,9 @@ const SWAP_MS = 150;
  * and stays sharp. Each end is one transform that puts the circle where the record is: its
  * centre, and the matrix that turns the circle's square into the record's parallelogram (its
  * size, the squash a record gets from lying in perspective, its slant). The label's own angle
- * is turned inside that, by the short way round.
+ * is turned inside that, by the short way round. When the record sits in a sleeve
+ * (`spec.sleeveExit`), the real record slides out of it first and the copy takes over once it is out
+ * and still (see SLEEVE_EXIT_MS): a flat copy over the sleeve would show the whole record at once.
  *
  * The light changes on the way: the shelf's sheen (fixed to the record) fades out and the
  * platter's light (fixed to the well) fades in, so the copy looks like the real record when the
@@ -54,14 +68,24 @@ const SWAP_MS = 150;
  * it is already there when the record is. Over the last moments the copy dissolves into the real
  * record (see SWAP_MS), so the swap itself shows nothing.
  */
-export function FlyingVinyl({ spec, cover, labelFocus, shadowRef, discRef, onLand, onDone }: FlyingVinylProps) {
+export function FlyingVinyl({
+  spec,
+  cover,
+  labelFocus,
+  shadowRef,
+  discRef,
+  shelfRecordRef,
+  onHandover,
+  onLand,
+  onDone,
+}: FlyingVinylProps) {
   const ref = useRef<HTMLDivElement>(null);
   const sheenRef = useRef<HTMLSpanElement>(null);
   const glareRef = useRef<HTMLSpanElement>(null);
   // The latest callbacks, so the animation is not rebuilt when the parent re-renders.
-  const callbacks = useRef({ onLand, onDone });
+  const callbacks = useRef({ onHandover, onLand, onDone });
   useLayoutEffect(() => {
-    callbacks.current = { onLand, onDone };
+    callbacks.current = { onHandover, onLand, onDone };
   });
 
   useLayoutEffect(() => {
@@ -71,12 +95,52 @@ export function FlyingVinyl({ spec, cover, labelFocus, shadowRef, discRef, onLan
     // The first frame is in place before the animation starts, so the copy never shows elsewhere.
     el.style.transform = start;
 
-    const easing =
-      getComputedStyle(document.documentElement).getPropertyValue("--ease-in-out").trim() ||
-      "cubic-bezier(0.77, 0, 0.175, 1)";
+    const root = getComputedStyle(document.documentElement);
+    const easing = root.getPropertyValue("--ease-in-out").trim() || "cubic-bezier(0.77, 0, 0.175, 1)";
+    const easeOut = root.getPropertyValue("--ease-out").trim() || "cubic-bezier(0.23, 1, 0.32, 1)";
+
+    // The sleeve exit: the real record slides out, then the copy appears over it and it fades.
+    const exit = spec.sleeveExit;
+    const shelfRecord = exit ? shelfRecordRef?.current : null;
+    const wait = exit && shelfRecord ? SLEEVE_EXIT_MS : 0;
+    const slideOut = exit
+      ? shelfRecord?.animate([{ transform: exit.from }, { transform: exit.to }], {
+          duration: SLEEVE_EXIT_MS,
+          easing: easeOut,
+          fill: "forwards",
+        })
+      : undefined;
+    // The click takes hold of the record: it stops turning (it may spin under the pointer) and
+    // slides out at the angle the copy was measured with. A script animation overrides the CSS spin.
+    const idle = wait ? shelfRecord?.querySelector<HTMLElement>(".dcc-idle") : null;
+    const heldAt = idle ? getComputedStyle(idle).transform : "none";
+    const hold = idle
+      ? idle.animate([{ transform: heldAt }, { transform: heldAt }], { duration: wait + HANDOVER_MS, fill: "both" })
+      : undefined;
+    // The record leaves on the side of the next sleeve, which is nearer and drawn over this one: the
+    // chosen slide is raised above the others until the copy has taken over, so the record slides
+    // out in front of it, as the copy then flies. (The carousel writes z-index inline every frame;
+    // an animation overrides that.)
+    const raise = wait
+      ? shelfRecord?.closest<HTMLElement>(".dcc-slide")?.animate([{ zIndex: 1000 }, { zIndex: 1000 }], {
+          duration: wait + HANDOVER_MS,
+          fill: "both",
+        })
+      : undefined;
+    // The handover: the copy fades in over the real record, which is gone once the copy is solid
+    // (both fading at once would let what is behind them show through midway).
+    const handTo = wait
+      ? el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: HANDOVER_MS, delay: wait, easing: "linear", fill: "both" })
+      : undefined;
+    const handFrom = shelfRecord && wait
+      ? shelfRecord.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, delay: wait + HANDOVER_MS, fill: "forwards" })
+      : undefined;
+    if (handTo) handTo.onfinish = () => callbacks.current.onHandover?.();
+    else callbacks.current.onHandover?.();
+
     const timing: KeyframeAnimationOptions = {
       duration: FLIGHT_MS,
-      delay: FLIGHT_DELAY_MS,
+      delay: wait + FLIGHT_DELAY_MS,
       easing,
       fill: "both",
     };
@@ -85,18 +149,18 @@ export function FlyingVinyl({ spec, cover, labelFocus, shadowRef, discRef, onLan
     const light = lightFrames(spec);
     const sheen = sheenRef.current?.animate(light.sheen, timing);
     const glare = glareRef.current?.animate(light.glare, timing);
+    const landAt = wait + FLIGHT_DELAY_MS + FLIGHT_MS;
     // Ends with the flight. Overrides the player's own "hidden while the well is empty" until the
     // copy goes; by then the player shows the shadow itself, so nothing changes when this is cancelled.
     const shadow = shadowRef?.current?.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: SHADOW_FADE_MS,
-      delay: FLIGHT_DELAY_MS + FLIGHT_MS - SHADOW_FADE_MS,
+      delay: landAt - SHADOW_FADE_MS,
       // Even, so it grows over the whole window (the flight's curve would crowd it into ~100 ms).
       easing: "linear",
       fill: "both",
     });
     // The dissolve: first half the real record fades in under the copy, second half the copy fades
-    // out. The copy's fade has no backwards fill, so it does not override its own fade-in at the start.
-    const landAt = FLIGHT_DELAY_MS + FLIGHT_MS;
+    // out. The copy's fade has no backwards fill, so it does not override how the copy appears.
     const discIn = discRef?.current?.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: SWAP_MS / 2,
       delay: landAt - SWAP_MS,
@@ -110,10 +174,10 @@ export function FlyingVinyl({ spec, cover, labelFocus, shadowRef, discRef, onLan
       fill: "forwards",
     });
 
-    // A chosen record can lift off a cascade that is still partly faded (a quick second choice):
+    // A bare record can lift off a cascade that is still partly faded (a quick second choice):
     // the copy starts as opaque as the cascade is and becomes solid within the first moments.
     const fade =
-      spec.fromOpacity < 0.99
+      !wait && spec.fromOpacity < 0.99
         ? el.animate([{ opacity: spec.fromOpacity }, { opacity: 1 }], {
             duration: FADE_IN_MS,
             delay: FLIGHT_DELAY_MS,
@@ -135,9 +199,7 @@ export function FlyingVinyl({ spec, cover, labelFocus, shadowRef, discRef, onLan
     const width = window.innerWidth;
     const onResize = () => {
       if (window.innerWidth !== width) {
-        shadow?.finish();
-        discIn?.finish();
-        copyOut.finish();
+        for (const a of [slideOut, hold, raise, handFrom, handTo, shadow, discIn, copyOut]) a?.finish();
         animation.finish();
       }
     };
@@ -147,6 +209,7 @@ export function FlyingVinyl({ spec, cover, labelFocus, shadowRef, discRef, onLan
       window.removeEventListener("resize", onResize);
       cancelAnimationFrame(raf);
       animation.onfinish = null;
+      if (handTo) handTo.onfinish = null;
       animation.cancel();
       fade?.cancel();
       sheen?.cancel();
@@ -154,9 +217,14 @@ export function FlyingVinyl({ spec, cover, labelFocus, shadowRef, discRef, onLan
       shadow?.cancel();
       discIn?.cancel();
       copyOut.cancel();
+      slideOut?.cancel();
+      hold?.cancel();
+      raise?.cancel();
+      handFrom?.cancel();
+      handTo?.cancel();
     };
     // The refs are stable ref objects: listing them never restarts the flight.
-  }, [spec, shadowRef, discRef]);
+  }, [spec, shadowRef, discRef, shelfRecordRef]);
 
   const d = copySize(spec);
   return (

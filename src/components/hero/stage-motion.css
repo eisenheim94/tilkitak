@@ -21,6 +21,13 @@
   --item-x: 0px;
   --item-y: 24px;
   --back-x: -16px;
+  /* How long the way in waits before the camera moves: the chosen record's slide out of its sleeve
+     (SLEEVE_EXIT_MS in flying-vinyl.tsx). The shelf's text fades at once. */
+  --stage-wait: 0ms;
+}
+
+.hero-stage[data-sleeve-exit] {
+  --stage-wait: 240ms;
 }
 
 @media (min-width: 1024px) {
@@ -62,15 +69,15 @@
   transform: translate(var(--cascade-x), var(--cascade-y)) scale(0.94);
   opacity: 0;
   transition:
-    transform 700ms var(--ease-in-out),
-    opacity 700ms var(--ease-in-out);
+    transform 700ms var(--ease-in-out) var(--stage-wait),
+    opacity 700ms var(--ease-in-out) var(--stage-wait);
 }
 .hero-stage[data-view="player"] .st-light {
   transform: translate(var(--light-x), var(--light-y));
   opacity: 0;
   transition:
-    transform 700ms var(--ease-in-out),
-    opacity 700ms var(--ease-in-out);
+    transform 700ms var(--ease-in-out) var(--stage-wait),
+    opacity 700ms var(--ease-in-out) var(--stage-wait);
 }
 .hero-stage[data-view="player"] .st-text {
   transform: translate(var(--text-x), var(--text-y));
@@ -108,8 +115,8 @@
   transform: none;
   opacity: 1;
   transition:
-    transform 700ms var(--ease-out) 100ms,
-    opacity 700ms var(--ease-out) 100ms;
+    transform 700ms var(--ease-out) calc(100ms + var(--stage-wait)),
+    opacity 700ms var(--ease-out) calc(100ms + var(--stage-wait));
   /* Stays on its own layer when the slide-in ends, which is the moment the record lands: without
      it the browser repaints the whole player then, and it shifts by a fraction of a pixel. */
   will-change: transform;
@@ -119,15 +126,15 @@
   transform: none;
   opacity: 1;
   transition:
-    transform 560ms var(--ease-out) calc(260ms + var(--i, 0) * 60ms),
-    opacity 560ms var(--ease-out) calc(260ms + var(--i, 0) * 60ms);
+    transform 560ms var(--ease-out) calc(260ms + var(--i, 0) * 60ms + var(--stage-wait)),
+    opacity 560ms var(--ease-out) calc(260ms + var(--i, 0) * 60ms + var(--stage-wait));
 }
 .hero-stage[data-view="player"] .st-back {
   transform: none;
   opacity: 1;
   transition:
-    transform 400ms var(--ease-out) 300ms,
-    opacity 400ms var(--ease-out) 300ms;
+    transform 400ms var(--ease-out) calc(300ms + var(--stage-wait)),
+    opacity 400ms var(--ease-out) calc(300ms + var(--stage-wait));
 }
 
 /* Most panel items are first rendered by the click that chooses the record, so they have no
@@ -141,10 +148,8 @@
 
 /* ---------- The record's flight ---------- */
 
-/* The chosen record lifts off the shelf as its flying copy appears, so it does not leave with the cascade. */
-.hero-stage[data-flight] [data-id][data-active] {
-  opacity: 0 !important;
-}
+/* The chosen record leaves its sleeve as its flying copy appears: the carousel hides that record
+   (its `pulledId`), and the sleeve stays on the shelf and leaves with the cascade. */
 
 /* ---------- Reduced motion: no travel, a plain 200 ms cross-fade ---------- */
 

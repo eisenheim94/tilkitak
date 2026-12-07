@@ -31,6 +31,23 @@ export interface FlightSpec {
   toAngle: number;
   /** How opaque the shelf's cascade is at the moment the copy takes off (1 unless a transition is running). */
   fromOpacity: number;
+  /**
+   * The record sits in a sleeve on the shelf: before the copy takes over, the real record slides out
+   * of it, from the record group's transform `from` to `to` (CSS transforms). `from` above is then
+   * where the record is once it is out. Absent: the copy takes off from where the record is.
+   */
+  sleeveExit?: { from: string; to: string };
+}
+
+/** The gap between a sleeve's right edge and its record once the record is out, as a share of the sleeve. */
+export const SLEEVE_GAP = 0.03;
+
+/**
+ * The record group's shift along the sleeve's x axis, in pixels, at which the record has left its
+ * sleeve: its left edge (`recordLeft` in from the sleeve's) one small gap past the sleeve's right edge.
+ */
+export function sleeveExitShift(sleeveWidth: number, recordLeft: number): number {
+  return sleeveWidth * (1 + SLEEVE_GAP) - recordLeft;
 }
 
 export interface Rect {

@@ -42,6 +42,8 @@ function Rule() {
 interface ShelfViewProps {
   /** Receives the element of the chosen record's slide, for the shelf to player flight. */
   activeSlideRef?: RefObject<HTMLElement | null>;
+  /** The chosen record is out of its sleeve (it is in the player and no copy is moving it). */
+  recordOut?: boolean;
 }
 
 /**
@@ -49,7 +51,7 @@ interface ShelfViewProps {
  * cascade at the top left; below lg it sits under the cascade. The chosen record follows the
  * playback provider: when another part of the page selects a release, the shelf moves to it.
  */
-export function ShelfView({ activeSlideRef }: ShelfViewProps) {
+export function ShelfView({ activeSlideRef, recordOut = false }: ShelfViewProps) {
   const { state, select } = usePlayback();
   const [index, setIndex] = useState(() => indexOfSlug(state.slug) ?? 0);
   const [seenSlug, setSeenSlug] = useState(state.slug);
@@ -80,7 +82,7 @@ export function ShelfView({ activeSlideRef }: ShelfViewProps) {
         // height as well as the width, so the previous record never reaches the buttons.
         "lg:[--dcc-shift:clamp(0px,calc((960px-100dvh)*0.53),72px)]",
         "[--shelf-h:clamp(340px,calc(100dvh-68px-17rem),520px)] lg:[--shelf-h:calc(100dvh-68px)]",
-        "[--shelf-disc:clamp(220px,62vw,340px)] lg:[--shelf-disc:clamp(170px,min(50vmin,38vw,calc(var(--shelf-h)*0.8)),420px)]",
+        "[--shelf-disc:clamp(180px,50vw,280px)] lg:[--shelf-disc:clamp(150px,min(40vmin,30vw,calc(var(--shelf-h)*0.62)),340px)]",
       )}
     >
       <div ref={carouselBoxRef} className="relative">
@@ -98,7 +100,17 @@ export function ShelfView({ activeSlideRef }: ShelfViewProps) {
             autoplay={0}
             index={index}
             onIndexChange={setIndex}
-            onSelect={(_, i) => select(cascadeReleases[i].slug)}
+            // The shelf stays live for a moment after a choice (while the record slides out): not twice.
+            onSelect={(_, i) => {
+              if (state.view !== "player") select(cascadeReleases[i].slug);
+            }}
+            pulledId={recordOut ? state.slug : null}
+            // Under the pointer the chosen record turns at the player's 33 1/3 rpm.
+            spin={1.8}
+            // Sleeves are square and the record peeks out on the right: a wider, steeper line than
+            // bare records need, so the next sleeve does not cover the chosen record.
+            spacing={1.4}
+            rise={0.3}
             brand=""
             nav={[]}
             indexLabel="Усі релізи"

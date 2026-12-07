@@ -5,6 +5,7 @@ import {
   flightFrames,
   frameTransform,
   lightFrames,
+  sleeveExitShift,
   IDENTITY,
   multiply,
   placeFromChain,
@@ -148,6 +149,14 @@ describe("frameTransform", () => {
   it("centres a circle of the given size on the placement and fills the matrix per pixel of the circle", () => {
     const text = frameTransform({ cx: 300, cy: 200, ux: 150, uy: 0, vx: 0, vy: 75 }, 300, 12.5);
     expect(text).toBe("translate(150.00px, 50.00px) matrix(0.50000, 0.00000, 0.00000, 0.25000, 0, 0) rotate(12.50deg)");
+  });
+});
+
+describe("sleeveExitShift", () => {
+  it("takes the record's left edge a small gap past the sleeve's right edge", () => {
+    // a 300 px sleeve, the record 9 px in from its left edge: shift until that edge is at 309 px
+    expect(sleeveExitShift(300, 9)).toBeCloseTo(300, 9);
+    expect(sleeveExitShift(200, 0)).toBeCloseTo(206, 9);
   });
 });
 

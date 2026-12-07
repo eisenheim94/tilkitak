@@ -2,6 +2,7 @@
 
 
 import * as React from "react"
+import Image from "next/image"
 
 import { VinylFace } from "@/components/vinyl/vinyl-face"
 import { feedWheel, initialWheelGesture } from "@/components/ui/wheel-step"
@@ -21,6 +22,13 @@ import { feedWheel, initialWheelGesture } from "@/components/ui/wheel-step"
  * - Project rules: square corners on the menu and buttons, hover styles only on fine
  *   pointers, press feedback scale(.97) over 160ms, no background transitions, and
  *   `isolation: isolate` on the root so its internal z-index values stay inside it.
+ * - Items with `src` stand in a sleeve: a square of the cover (`.dcc-sleeve`, flat for now),
+ *   with the record (`.dcc-rec`: edge and disc) behind it, shifted right in the sleeve's plane by
+ *   `--dcc-peek`, a share of the slide: a little for every record, more for the chosen one, more
+ *   again under a fine pointer or keyboard focus. The sleeves do not roll; only the record in
+ *   them does. The chosen record spins only under the pointer or focus (`spin` seconds a turn).
+ * - `pulledId` hides the record of that item (its sleeve stays): the record has been taken out
+ *   and a copy of it is on its way elsewhere.
  */
 
 /**
@@ -107,7 +115,7 @@ export type DiscCascadeCarouselProps = {
   tilt?: number
   /** Degrees a disc rolls per step travelled. */
   roll?: number
-  /** Seconds per idle revolution of the chosen disc. 0 stops it. */
+  /** Seconds per revolution of the chosen record while it is under the pointer or focused. 0 stops it. */
   spin?: number
   /** Strength of the highlight drawn on each record, 0–1. */
   sheen?: number
@@ -150,6 +158,8 @@ export type DiscCascadeCarouselProps = {
   onIndexChange?: (index: number) => void
   /** Clicking (or Enter on) the disc that's already chosen. */
   onSelect?: (item: DiscCascadeItem, index: number) => void
+  /** The id of the item whose record has been taken out of its sleeve: the record is hidden, the sleeve stays. */
+  pulledId?: string | null
   ariaLabel?: string
   className?: string
 }
@@ -310,7 +320,7 @@ const CSS =
   ".dcc-stage{position:absolute;left:50%;top:calc(52% + var(--dcc-shift,0px));width:var(--dcc-s);aspect-ratio:1/1;" +
   "transform:translate(-50%,-50%);perspective:calc(var(--dcc-s) * 3.2)}" +
   ".dcc-slide{position:absolute;inset:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;" +
-  "border-radius:50%;cursor:pointer;will-change:transform;transform-style:preserve-3d;" +
+  "cursor:pointer;will-change:transform;transform-style:preserve-3d;--dcc-peek:.12;" +
   "-webkit-tap-highlight-color:transparent}" +
   ".dcc-tilt{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.7,.2,1)}" +
   ".dcc-slide[data-active] .dcc-tilt{transform:translateZ(var(--dcc-lift,0px)) " +
@@ -319,6 +329,21 @@ const CSS =
   ".dcc-shade{position:absolute;inset:0;border-radius:50%;pointer-events:none;" +
   "transform:translate3d(0,7%,-18px) scale(.97);" +
   "background:radial-gradient(circle closest-side,transparent 30%,rgba(0,0,0,.2) 52%,rgba(0,0,0,.1) 80%,transparent 100%)}" +
+  // A record in a sleeve: the record group sits behind the cover and peeks out on the right.
+  ".dcc-slide[data-active]{--dcc-peek:.22}" +
+  "@media (hover:hover) and (pointer:fine){.dcc-slide[data-active]:hover{--dcc-peek:.36}}" +
+  ".dcc-slide[data-active]:focus-visible{--dcc-peek:.36}" +
+  ".dcc-rec{position:absolute;inset:0;transform-style:preserve-3d}" +
+  ".dcc-slide[data-sleeve] .dcc-rec{left:3%;top:3%;width:94%;height:94%;" +
+  "transform:translate3d(calc(var(--dcc-peek) * var(--dcc-s)),0,-2px);" +
+  "transition:transform .5s var(--ease-out,cubic-bezier(.23,1,.32,1))}" +
+  ".dcc-slide[data-pulled] .dcc-rec{opacity:0}" +
+  ".dcc-slide[data-sleeve] .dcc-shade{border-radius:0;transform:translate3d(0,3%,-18px);background:none;" +
+  "box-shadow:0 calc(var(--dcc-s) * .05) calc(var(--dcc-s) * .09) rgba(0,0,0,.55)}" +
+  ".dcc-sleeve{position:absolute;inset:0;overflow:hidden;background:#151515}" +
+  ".dcc-sleeve img{object-fit:cover}" +
+  ".dcc-sleeve::after{content:\"\";position:absolute;inset:0;pointer-events:none;" +
+  "background:linear-gradient(90deg,transparent 93%,rgba(0,0,0,.3));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}" +
   ".dcc-edge,.dcc-disc{position:absolute;inset:0;border-radius:50%;" +
   "-webkit-mask:radial-gradient(circle closest-side,transparent 2.4%,#000 2.8%);" +
   "mask:radial-gradient(circle closest-side,transparent 2.4%,#000 2.8%)}" +
@@ -327,7 +352,8 @@ const CSS =
   ".dcc-roll,.dcc-idle{position:absolute;inset:0;border-radius:50%}" +
   ".dcc-roll{transform:rotate(var(--dcc-roll,0deg))}" +
   ".dcc-root[data-spin] .dcc-idle{animation:dcc-spin var(--dcc-spin) linear infinite;animation-play-state:paused}" +
-  ".dcc-root[data-spin] .dcc-slide[data-active] .dcc-idle{animation-play-state:running}" +
+  "@media (hover:hover) and (pointer:fine){.dcc-root[data-spin] .dcc-slide[data-active]:hover .dcc-idle{animation-play-state:running}}" +
+  ".dcc-root[data-spin] .dcc-slide[data-active]:focus-visible .dcc-idle{animation-play-state:running}" +
   ".dcc-root[data-dragging] .dcc-slide .dcc-idle{animation-play-state:paused}" +
   "@keyframes dcc-spin{to{transform:rotate(1turn)}}" +
   ".dcc-idle>svg,.dcc-hub{position:absolute;inset:0;width:100%;height:100%;max-width:none;display:block;overflow:visible}" +
@@ -642,6 +668,7 @@ export default function DiscCascadeCarousel({
   defaultIndex = 2,
   onIndexChange,
   onSelect,
+  pulledId = null,
   ariaLabel = "Каскад платівок",
   className = "",
 }: DiscCascadeCarouselProps) {
@@ -1085,6 +1112,8 @@ export default function DiscCascadeCarousel({
               type="button"
               className="dcc-slide"
               data-active={isActive ? "" : undefined}
+              data-sleeve={item.src ? "" : undefined}
+              data-pulled={pulledId != null && item.id === pulledId ? "" : undefined}
               data-id={item.id}
               tabIndex={isActive ? 0 : -1}
               aria-roledescription="slide"
@@ -1103,31 +1132,45 @@ export default function DiscCascadeCarousel({
             >
               <span className="dcc-tilt">
                 <span className="dcc-shade" />
-                <span className="dcc-edge" />
-                <span className="dcc-disc">
-                  <span className="dcc-roll">
-                    <span className="dcc-idle" style={{ fontFamily: display }}>
-                      {item.src ? (
-                        <VinylFace
-                          cover={item.src}
-                          alt={item.alt ?? item.title}
-                          labelFocus={item.labelFocus}
-                          sheen
-                          sheenOpacity={sheen}
-                          eager={Math.abs(i - start) <= 3}
-                        />
-                      ) : (
-                        <>
-                          <svg viewBox="0 0 200 200" role="img" aria-label={item.alt ?? item.title} style={{ maxWidth: "none" }}>
-                            <Art pattern={item.pattern ?? PATTERNS[i % PATTERNS.length]} pal={pal} seed={i + 1} uid={id} />
-                          </svg>
-                          <Print item={item} i={i} uid={id} mark={brand} ink={ink} halo={pal[0]} />
-                        </>
-                      )}
+                <span className="dcc-rec">
+                  <span className="dcc-edge" />
+                  <span className="dcc-disc">
+                    <span className="dcc-roll">
+                      <span className="dcc-idle" style={{ fontFamily: display }}>
+                        {item.src ? (
+                          <VinylFace
+                            cover={item.src}
+                            alt={item.alt ?? item.title}
+                            labelFocus={item.labelFocus}
+                            sheen
+                            sheenOpacity={sheen}
+                            eager={Math.abs(i - start) <= 3}
+                          />
+                        ) : (
+                          <>
+                            <svg viewBox="0 0 200 200" role="img" aria-label={item.alt ?? item.title} style={{ maxWidth: "none" }}>
+                              <Art pattern={item.pattern ?? PATTERNS[i % PATTERNS.length]} pal={pal} seed={i + 1} uid={id} />
+                            </svg>
+                            <Print item={item} i={i} uid={id} mark={brand} ink={ink} halo={pal[0]} />
+                          </>
+                        )}
+                      </span>
                     </span>
+                    {item.src ? null : <Hub uid={id} />}
                   </span>
-                  {item.src ? null : <Hub uid={id} />}
                 </span>
+                {item.src ? (
+                  <span className="dcc-sleeve">
+                    <Image
+                      src={item.src}
+                      alt=""
+                      fill
+                      sizes="420px"
+                      loading={Math.abs(i - start) <= 3 ? "eager" : "lazy"}
+                      draggable={false}
+                    />
+                  </span>
+                ) : null}
               </span>
             </button>
           )
