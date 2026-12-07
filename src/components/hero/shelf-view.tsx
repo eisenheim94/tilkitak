@@ -96,12 +96,14 @@ export function ShelfView({ activeSlideRef, recordOut = false }: ShelfViewProps)
   return (
     <div
       className={cn(
-        "relative flex grow flex-col justify-center lg:block",
+        // Below lg the text sits on the hero's bottom edge and the cascade (with its arrows) at the
+        // top: a title of one line or two only changes the gap between them, so nothing jumps.
+        "relative flex grow flex-col justify-between lg:block",
         // From lg the text sits over the cascade. On a short screen the records sit lower by
         // --dcc-shift (the carousel's own hook; nothing on a tall screen) and are limited by the
         // height as well as the width, so the previous record never reaches the buttons.
         "lg:[--dcc-shift:clamp(0px,calc((960px-100dvh)*0.53),72px)]",
-        "[--shelf-h:clamp(340px,calc(100dvh-68px-17rem),520px)] lg:[--shelf-h:calc(100dvh-68px)]",
+        "[--shelf-h:clamp(300px,calc(100dvh-68px-17rem),520px)] lg:[--shelf-h:calc(100dvh-68px)]",
         "[--shelf-disc:clamp(180px,50vw,280px)] lg:[--shelf-disc:clamp(150px,min(40vmin,30vw,calc(var(--shelf-h)*0.62)),340px)]",
       )}
     >
