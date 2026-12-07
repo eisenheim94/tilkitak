@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { PLATTER_GLARE, VINYL_SHEEN, VinylFace } from "@/components/vinyl/vinyl-face";
-import { copySize, flightFrames, lightFrames, type FlightSpec } from "./flight-geometry";
+import { copySize, flightKeyframes, lightFrames, type FlightSpec } from "./flight-geometry";
 
 interface FlyingVinylProps {
   spec: FlightSpec;
@@ -42,10 +42,14 @@ const FADE_IN_MS = 120;
 const SHADOW_FADE_MS = 300;
 
 /**
- * The swap from the copy to the real record, at the end of the flight. The copy is flat (one 2D
- * matrix), the real record lies in the player's perspective, so their edges differ by a few pixels:
- * instead of switching, the real record fades in under the copy (only its edge beyond the copy shows)
- * and then the copy fades out over it. Both are done when the copy lands.
+ * The swap from the copy to the real record, once the copy has come to rest in the well. The copy
+ * lands on the record's exact placement (`spec.toExact`, perspective and all), so the two cover each
+ * other point for point; what is left between them is how each is rasterised (the copy is one flat
+ * layer, the record sits in the player's 3D scene). Instead of switching, the real record fades in
+ * under the copy and then the copy fades out over it. The record counts as landed when the copy is
+ * gone, and only then does the platter start to turn. The swap must not overlap the flight: the
+ * flight's curve is slow at the end, and a record fading in under a copy still a few pixels away
+ * shows double (on a marbled record the pattern visibly slides into place).
  */
 const SWAP_MS = 150;
 
@@ -56,10 +60,13 @@ const SWAP_MS = 150;
  * stage cancels it by unmounting it, and the cleanup always cancels the animation.
  *
  * The copy is a circle as large as the larger of the two ends, so it is only ever scaled down
- * and stays sharp. Each end is one transform that puts the circle where the record is: its
- * centre, and the matrix that turns the circle's square into the record's parallelogram (its
- * size, the squash a record gets from lying in perspective, its slant). The label's own angle
- * is turned inside that, by the short way round. When the record sits in a sleeve
+ * and stays sharp. It flies flat: one transform that puts the circle where the record is (its
+ * centre, and the matrix that turns the circle's square into the record's parallelogram: its
+ * size, the squash a record gets from lying in perspective, its slant), the label's own angle
+ * turned inside that, by the short way round. A flat copy differs from a record in perspective
+ * by a few pixels at the rim, so each end also carries a small correction (a matrix3d with the
+ * perspective in it) that turns the flat pose into the record's exact one; it blends from end to
+ * end (flightKeyframes). At the swaps the copy covers the record point for point. When the record sits in a sleeve
  * (`spec.sleeveExit`), the sleeve slides off it first and the copy takes over once the record is clear
  * (see SLEEVE_EXIT_MS): a flat copy over the sleeve would show the whole record at once.
  *
@@ -67,8 +74,8 @@ const SWAP_MS = 150;
  * platter's light (fixed to the well) fades in, so the copy looks like the real record when the
  * two are swapped. The platter holds still while the copy flies, so the angles match too. The
  * real record's shadow on the well floor fades in as the copy settles, on the same timeline, so
- * it is already there when the record is. Over the last moments the copy dissolves into the real
- * record (see SWAP_MS), so the swap itself shows nothing.
+ * it is already there when the record is. Once at rest the copy dissolves into the real record
+ * (see SWAP_MS), so the swap itself shows nothing.
  */
 export function FlyingVinyl({
   spec,
@@ -94,9 +101,10 @@ export function FlyingVinyl({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const { start, end } = flightFrames(spec);
+    // Exact at both ends (the copy covers the real record point for point), flat in between.
+    const keyframes = flightKeyframes(spec);
     // The first frame is in place before the animation starts, so the copy never shows elsewhere.
-    el.style.transform = start;
+    el.style.transform = keyframes[0].transform;
 
     const root = getComputedStyle(document.documentElement);
     const easing = root.getPropertyValue("--ease-in-out").trim() || "cubic-bezier(0.77, 0, 0.175, 1)";
@@ -149,11 +157,12 @@ export function FlyingVinyl({
       easing,
       fill: "both",
     };
-    const animation = el.animate([{ transform: start }, { transform: end }], timing);
+    const animation = el.animate(keyframes, timing);
     // Same timing as the flight: the platter's light turns exactly against the label.
     const light = lightFrames(spec);
     const sheen = sheenRef.current?.animate(light.sheen, timing);
     const glare = glareRef.current?.animate(light.glare, timing);
+    // The copy is at rest in the well here; the swap follows.
     const landAt = wait + FLIGHT_DELAY_MS + FLIGHT_MS;
     // Ends with the flight. Overrides the player's own "hidden while the well is empty" until the
     // copy goes; by then the player shows the shadow itself, so nothing changes when this is cancelled.
@@ -164,17 +173,18 @@ export function FlyingVinyl({
       easing: "linear",
       fill: "both",
     });
-    // The dissolve: first half the real record fades in under the copy, second half the copy fades
-    // out. The copy's fade has no backwards fill, so it does not override how the copy appears.
+    // The dissolve, after the flight: first half the real record fades in under the still copy, second
+    // half the copy fades out. The copy's fade has no backwards fill, so it does not override how the
+    // copy appears.
     const discIn = discRef?.current?.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: SWAP_MS / 2,
-      delay: landAt - SWAP_MS,
+      delay: landAt,
       easing: "linear",
       fill: "both",
     });
     const copyOut = el.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: SWAP_MS / 2,
-      delay: landAt - SWAP_MS / 2,
+      delay: landAt + SWAP_MS / 2,
       easing: "linear",
       fill: "forwards",
     });
@@ -192,7 +202,8 @@ export function FlyingVinyl({
         : null;
 
     let raf = 0;
-    animation.onfinish = () => {
+    // Landed once the copy has dissolved: the platter is released from here on.
+    copyOut.onfinish = () => {
       callbacks.current.onLand();
       // Keep covering the well for two frames, so the swap happens under the copy.
       raf = requestAnimationFrame(() => {
@@ -213,7 +224,7 @@ export function FlyingVinyl({
     return () => {
       window.removeEventListener("resize", onResize);
       cancelAnimationFrame(raf);
-      animation.onfinish = null;
+      copyOut.onfinish = null;
       if (handTo) handTo.onfinish = null;
       animation.cancel();
       fade?.cancel();

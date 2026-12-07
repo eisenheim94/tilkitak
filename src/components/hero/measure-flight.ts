@@ -8,11 +8,15 @@
 
 import {
   aboutOrigin,
+  exactFromChain,
   IDENTITY,
+  moveMatrix,
   placeFromChain,
   removeLayerOffset,
+  removeLayerOffsetMatrix,
   sleeveClearShift,
   type ChainLink,
+  type Exact,
   type FlightSpec,
   type Matrix4,
   type Placement,
@@ -55,11 +59,11 @@ function angleOf(el: Element | null): number {
  * offsetTop are offsets within the parent; otherwise the square's own box is returned (which is
  * too wide, so it is reported).
  */
-function placeRecord(shape: HTMLElement, name: string): Placement {
+function placeRecord(shape: HTMLElement, name: string): { placement: Placement; exact?: Exact } {
   const real = shape.getBoundingClientRect();
-  const boxOnly = (reason: string): Placement => {
+  const boxOnly = (reason: string) => {
     warnFlight(`${name}: ${reason}; using the bounding box of the square, so the record will be too large`);
-    return {
+    const placement: Placement = {
       cx: real.left + real.width / 2,
       cy: real.top + real.height / 2,
       ux: real.width,
@@ -67,6 +71,7 @@ function placeRecord(shape: HTMLElement, name: string): Placement {
       vx: 0,
       vy: real.height,
     };
+    return { placement };
   };
 
   const elements: HTMLElement[] = [];
@@ -90,13 +95,11 @@ function placeRecord(shape: HTMLElement, name: string): Placement {
   const distance = Number.parseFloat(viewStyle.perspective);
   const [vx = 0, vy = 0] = px(viewStyle.perspectiveOrigin);
 
-  const placed = placeFromChain(
-    chain,
-    { distance: Number.isFinite(distance) ? distance : null, origin: [vx, vy] },
-    shape.offsetWidth,
-    real,
-  );
-  return placed ?? boxOnly("the modelled square has no size");
+  const perspective = { distance: Number.isFinite(distance) ? distance : null, origin: [vx, vy] as const };
+  const placed = placeFromChain(chain, perspective, shape.offsetWidth, real);
+  if (!placed) return boxOnly("the modelled square has no size");
+  const matrix = exactFromChain(chain, perspective, shape.offsetWidth, real);
+  return { placement: placed, exact: matrix ? { matrix, side: shape.offsetWidth } : undefined };
 }
 
 /**
@@ -137,7 +140,9 @@ export function measureFlight(
   const group = slide.querySelector<HTMLElement>(".dcc-rec");
   const sleeve = slide.querySelector<HTMLElement>(".dcc-sleeve");
   const exit = group && sleeve && slideDisc ? sleeveOff(sleeve, group) : undefined;
-  let to = placeRecord(disc, "platter");
+  const well = placeRecord(disc, "platter");
+  let to = well.placement;
+  let toExact = well.exact;
 
   const layer = stage.querySelector<HTMLElement>(".st-player");
   if (!layer) {
@@ -145,11 +150,10 @@ export function measureFlight(
   } else {
     const m = new DOMMatrixReadOnly(getComputedStyle(layer).transform);
     const rect = layer.getBoundingClientRect();
-    to = removeLayerOffset(
-      to,
-      { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
-      { k: m.a || 1, tx: m.e, ty: m.f },
-    );
+    const centre = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    const offset = { k: m.a || 1, tx: m.e, ty: m.f };
+    to = removeLayerOffset(to, centre, offset);
+    if (toExact) toExact = { ...toExact, matrix: removeLayerOffsetMatrix(toExact.matrix, centre, offset) };
   }
 
   const cascade = slide.closest(".st-cascade");
@@ -157,9 +161,14 @@ export function measureFlight(
 
   const s = stage.getBoundingClientRect();
   const inStage = (p: Placement): Placement => ({ ...p, cx: p.cx - s.left, cy: p.cy - s.top });
+  const exactInStage = (e: Exact | undefined): Exact | undefined =>
+    e ? { ...e, matrix: moveMatrix(e.matrix, -s.left, -s.top) } : undefined;
   return {
-    from: inStage(from),
+    from: inStage(from.placement),
     to: inStage(to),
+    // Both ends exactly as drawn, so the copy covers the real record point for point at the swaps.
+    fromExact: exactInStage(from.exact),
+    toExact: exactInStage(toExact),
     // The record's roll and its idle turn: the label's angle in its plane.
     fromAngle: angleOf(slide.querySelector(".dcc-roll")) + angleOf(slide.querySelector(".dcc-idle")),
     toAngle: angleOf(disc.firstElementChild),

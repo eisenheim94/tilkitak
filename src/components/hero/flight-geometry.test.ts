@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   aboutOrigin,
   applyLayerOffset,
+  chainMatrix,
+  copySize,
+  exactFrameMatrix,
+  exactFromChain,
   flightFrames,
+  flightKeyframes,
+  moveMatrix,
+  removeLayerOffsetMatrix,
+  transformPoint,
   frameTransform,
   lightFrames,
   sleeveClearShift,
@@ -55,6 +63,7 @@ function squareBox(chain: ChainLink[], perspective: Perspective): Rect {
   };
 }
 
+const translation = (x: number, y: number): Matrix4 => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, 0, 1];
 const link = (matrix: Matrix4): ChainLink => ({ matrix: aboutOrigin(matrix, centre), left: 0, top: 0 });
 
 describe("placeFromChain", () => {
@@ -107,6 +116,121 @@ describe("placeFromChain", () => {
     expect(placeFromChain([link(IDENTITY)], noPerspective, 0, { left: 0, top: 0, width: 1, height: 1 })).toBeNull();
   });
 });
+
+// The player's chain: the turn and tilt of its scene, lifted off the floor, seen in perspective.
+const playerChain: ChainLink[] = [
+  { matrix: aboutOrigin(multiply(rotateX(54), rotateZ(30)), centre), left: 40, top: 30 },
+  { matrix: aboutOrigin([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 56, 1], centre), left: 12, top: 8 },
+];
+const playerPerspective: Perspective = { distance: 1400, origin: [300, 120] };
+
+describe("exact placement", () => {
+  it("sends every point of the plane where the chain and the perspective send it", () => {
+    const m = chainMatrix(playerChain, playerPerspective);
+    for (const [x, y] of [[0, 0], [SIDE, 0], [SIDE, SIDE], [0, SIDE], [37, 201]]) {
+      const [px, py] = transformPoint(m, [x, y, 0]);
+      const [ex, ey] = projectPlanePoint(playerChain, playerPerspective, x, y);
+      expect(px).toBeCloseTo(ex, 6);
+      expect(py).toBeCloseTo(ey, 6);
+    }
+  });
+
+  it("lands on the measured box exactly where the flat placement puts the centre and the axes", () => {
+    const real = { left: 400, top: 300, width: 510, height: 260 };
+    const exact = exactFromChain(playerChain, playerPerspective, SIDE, real)!;
+    const placed = placeFromChain(playerChain, playerPerspective, SIDE, real)!;
+    const c = transformPoint(exact, [SIDE / 2, SIDE / 2, 0]);
+    expect(c[0]).toBeCloseTo(placed.cx, 6);
+    expect(c[1]).toBeCloseTo(placed.cy, 6);
+    const sx = transformPoint(exact, [SIDE / 2 + 1, SIDE / 2, 0]);
+    expect((sx[0] - c[0]) * SIDE).toBeCloseTo(placed.ux, 6);
+    expect((sx[1] - c[1]) * SIDE).toBeCloseTo(placed.uy, 6);
+  });
+
+  it("removes a layer's offset and moves into the stage the way the flat placement does", () => {
+    const real = { left: 400, top: 300, width: 510, height: 260 };
+    const exact = exactFromChain(playerChain, playerPerspective, SIDE, real)!;
+    const placed = placeFromChain(playerChain, playerPerspective, SIDE, real)!;
+    const layer = { k: 0.94, tx: 60, ty: 80 };
+    const at = { x: 700, y: 500 };
+    const rest = removeLayerOffset(placed, at, layer);
+    const c = transformPoint(moveMatrix(removeLayerOffsetMatrix(exact, at, layer), -20, -68), [SIDE / 2, SIDE / 2, 0]);
+    expect(c[0]).toBeCloseTo(rest.cx - 20, 6);
+    expect(c[1]).toBeCloseTo(rest.cy - 68, 6);
+  });
+
+  it("lays the copy's circle onto the plane point for point, the label turned inside it", () => {
+    const real = { left: 400, top: 300, width: 510, height: 260 };
+    const exact = { matrix: exactFromChain(playerChain, playerPerspective, SIDE, real)!, side: SIDE };
+    const size = 420;
+    const angle = 30;
+    const copy = exactFrameMatrix(exact, size, angle);
+    // CSS draws the copy about its centre: translate(d/2) * transform * translate(-d/2).
+    const css = multiply(multiply(translation(size / 2, size / 2), copy), translation(-size / 2, -size / 2));
+    for (const [qx, qy] of [[0, 0], [size, 0], [size / 2, size / 2], [80, 333]]) {
+      // The same point of the plane: scaled to the plane, then turned by the label's angle about the centre.
+      const px = qx * (SIDE / size) - SIDE / 2;
+      const py = qy * (SIDE / size) - SIDE / 2;
+      const c = Math.cos(rad(angle));
+      const s = Math.sin(rad(angle));
+      const want = transformPoint(exact.matrix, [px * c - py * s + SIDE / 2, px * s + py * c + SIDE / 2, 0]);
+      const got = transformPoint(css, [qx, qy, 0]);
+      expect(got[0]).toBeCloseTo(want[0], 5);
+      expect(got[1]).toBeCloseTo(want[1], 5);
+    }
+  });
+});
+
+describe("flightKeyframes", () => {
+  const spec: FlightSpec = {
+    from: { cx: 0, cy: 0, ux: 100, uy: 0, vx: 0, vy: 100 },
+    to: { cx: 50, cy: 50, ux: 80, uy: 0, vx: 0, vy: 40 },
+    fromAngle: 350,
+    toAngle: 10,
+    fromOpacity: 1,
+  };
+  it("flies flat from end to end when there is no exact placement", () => {
+    const { start, end } = flightFrames(spec);
+    expect(flightKeyframes(spec)).toEqual([{ transform: start }, { transform: end }]);
+  });
+  it("adds the same correction function at both ends, so the browser interpolates function by function", () => {
+    const exact = { matrix: IDENTITY, side: 100 };
+    const frames = flightKeyframes({ ...spec, toExact: exact });
+    const { start, end } = flightFrames(spec);
+    expect(frames).toHaveLength(2);
+    expect(frames[0].transform.startsWith(start + " matrix3d(")).toBe(true);
+    expect(frames[1].transform.startsWith(end + " matrix3d(")).toBe(true);
+  });
+  it("lands the flat pose and its correction exactly on the record's plane", () => {
+    const real = { left: 400, top: 300, width: 510, height: 260 };
+    const toExact = { matrix: exactFromChain(playerChain, playerPerspective, SIDE, real)!, side: SIDE };
+    const to = placeFromChain(playerChain, playerPerspective, SIDE, real)!;
+    const withExact = { ...spec, to, toExact };
+    const size = copySize(withExact);
+    const css = cssMatrix(flightKeyframes(withExact)[1].transform, size);
+    const want = exactFrameMatrix(toExact, size, withExact.toAngle);
+    const wantCss = multiply(multiply(translation(size / 2, size / 2), want), translation(-size / 2, -size / 2));
+    for (const [qx, qy] of [[0, 0], [size, 0], [size / 2, size / 2], [77, 301], [size, size]]) {
+      const got = transformPoint(css, [qx, qy, 0]);
+      const exp = transformPoint(wantCss, [qx, qy, 0]);
+      expect(got[0]).toBeCloseTo(exp[0], 2);
+      expect(got[1]).toBeCloseTo(exp[1], 2);
+    }
+  });
+});
+
+/** The matrix a CSS transform list draws with, about the centre of a `size` box (translate, matrix, rotate, matrix3d only). */
+function cssMatrix(transform: string, size: number): Matrix4 {
+  let m: Matrix4 = translation(size / 2, size / 2);
+  for (const [, fn, args] of transform.matchAll(/(\w+)\(([^)]*)\)/g)) {
+    const n = args.split(",").map((v) => Number.parseFloat(v));
+    if (fn === "translate") m = multiply(m, translation(n[0], n[1]));
+    else if (fn === "matrix") m = multiply(m, [n[0], n[1], 0, 0, n[2], n[3], 0, 0, 0, 0, 1, 0, n[4], n[5], 0, 1]);
+    else if (fn === "rotate") m = multiply(m, rotateZ(n[0]));
+    else if (fn === "matrix3d") m = multiply(m, n);
+  }
+  return multiply(m, translation(-size / 2, -size / 2));
+}
 
 describe("layer offset", () => {
   it("removing the offset inverts applying it", () => {
