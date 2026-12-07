@@ -106,9 +106,11 @@ export function NowPlayingBar() {
               ) : null}
               <span>{release.title}</span>
             </p>
+            {/* As tall as its neighbour: the labelled button from sm up (40 px), the arrow below it (48 px). */}
             <Button
               variant="secondary"
               size="icon-lg"
+              className="sm:size-10"
               aria-label={running ? "Пауза" : "Грати"}
               onClick={togglePlay}
             >

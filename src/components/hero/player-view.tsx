@@ -68,6 +68,7 @@ function StagePlayer({
         release ? (
           <VinylFace
             cover={release.cover}
+            disc={release.disc}
             alt={release.title}
             labelFocus={release.labelFocus}
             sheen={false}

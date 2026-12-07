@@ -21,6 +21,8 @@ export interface PlaybackState {
   positionMs: number; // position sampled at positionAt
   durationMs: number; // 0 when unknown
   positionAt: number; // ms timestamp of the sample
+  /** When the visitor paused with the key, until the embed confirms it: reports of playing sent before it took the pause are ignored. */
+  pausePressedAt: number | null;
 }
 
 export type PlaybackEvent =
@@ -44,3 +46,5 @@ export type Command =
 
 export const ENGINE_TIMEOUT_MS = 15000;
 export const START_TIMEOUT_MS = 2500;
+/** How long a pause from the key waits for the embed to confirm it before playing reports count again. */
+export const PAUSE_CONFIRM_MS = 2000;

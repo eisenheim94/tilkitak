@@ -66,8 +66,8 @@ export function HeroStage() {
   const discRef = useRef<HTMLDivElement | null>(null);
   const playKeyRef = useRef<HTMLDivElement | null>(null);
   const shadowRef = useRef<HTMLDivElement | null>(null);
-  // The record group in the chosen sleeve, which slides out before the copy takes over.
-  const shelfRecordRef = useRef<HTMLElement | null>(null);
+  // The chosen slide on the shelf, whose sleeve slides off its record before the copy takes over.
+  const shelfSlideRef = useRef<HTMLElement | null>(null);
 
   // The flight: its measured ends, and whether the copy has reached the well.
   const [flight, setFlight] = useState<FlightSpec | null>(null);
@@ -77,12 +77,13 @@ export function HeroStage() {
     setFlight(null);
     setLanded(false);
   }
-  // The way in starts with the chosen record sliding out of its sleeve, and the stage's other layers
+  // The way in starts with the chosen sleeve sliding off its record, and the stage's other layers
   // wait for it (stage-motion.css). That has to be on the stage from the first render of the player
   // view: its transitions start at the first style recalculation, which any measurement forces, so
-  // it is assumed here and dropped once it is known that no record slides out, or once the copy has
+  // it is assumed here and dropped once it is known that there is no sleeve, or once the copy has
   // taken over. Until then the shelf is not inert either: an inert shelf loses :hover, and the
-  // sleeve under the pointer would sink back and take the sliding record with it.
+  // chosen slide would start to change its look under the pointer while it is still on show (the
+  // flight holds its record, its lean and its sleeve, but not the rest of its hover look).
   const [entering, setEntering] = useState(false);
   const [seenView, setSeenView] = useState(state.view);
   if (seenView !== state.view) {
@@ -120,7 +121,7 @@ export function HeroStage() {
       }
       if (!slide.hasAttribute("data-active")) return noExit();
       const spec = measureFlight(stage, slide, disc);
-      shelfRecordRef.current = spec?.sleeveExit ? slide.querySelector<HTMLElement>(".dcc-rec") : null;
+      shelfSlideRef.current = spec?.sleeveExit ? slide : null;
       if (spec) setFlight(spec);
       if (!spec?.sleeveExit) noExit();
       return;
@@ -200,14 +201,14 @@ export function HeroStage() {
       data-status={state.status}
       data-mode={mode}
       data-flight={flight ? (landed ? "landed" : "flying") : undefined}
-      // The record slides out of its sleeve first: the other layers wait for it (stage-motion.css).
+      // The sleeve slides off the record first: the other layers wait for it (stage-motion.css).
       data-sleeve-exit={inPlayer && entering ? "" : undefined}
       aria-label="Нові релізи"
       className="hero-stage relative grid min-h-[calc(100dvh-68px)] scroll-mt-[68px] overflow-clip *:col-start-1 *:row-start-1"
     >
       {/* Keeps its height and its place while the stage grows for the player view. */}
       <div inert={inPlayer && !entering} className="flex min-h-[calc(100dvh-68px)] flex-col self-start">
-        {/* While a copy flies, it moves the shelf's record itself; once it has gone, the record stays out of its sleeve. */}
+        {/* While a copy flies, it moves the shelf's sleeve itself; once it has gone, the shelf's record stays hidden. */}
         <ShelfView activeSlideRef={activeSlideRef} recordOut={inPlayer && flight === null} />
       </div>
       <div
@@ -221,8 +222,8 @@ export function HeroStage() {
             setCollapsed(true);
           }
         }}
-        // Lies over the shelf in the same cell: while the record slides out it lets the pointer through,
-        // so the sleeve under it keeps its :hover pose (see `entering`).
+        // Lies over the shelf in the same cell: while the sleeve slides off it lets the pointer through,
+        // so the slide under it keeps its :hover look (see `entering`).
         className={cn(
           (!inPlayer || entering) && "pointer-events-none",
           collapsed && !inPlayer && "max-h-0 overflow-hidden",
@@ -241,10 +242,11 @@ export function HeroStage() {
         <FlyingVinyl
           spec={flight}
           cover={release.cover}
+          disc={release.disc}
           labelFocus={release.labelFocus}
           shadowRef={shadowRef}
           discRef={discRef}
-          shelfRecordRef={shelfRecordRef}
+          shelfSlideRef={shelfSlideRef}
           onHandover={endExit}
           onLand={land}
           onDone={finish}

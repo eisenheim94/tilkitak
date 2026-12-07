@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { usePlayback } from "@/components/playback/playback-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import DiscCascadeCarousel from "@/components/ui/disc-cascade-carousel";
-import { cascadeReleases } from "@/data/products";
+import { CASCADE_START, cascadeReleases } from "@/data/products";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +16,7 @@ const items = cascadeReleases.map((p) => ({
   title: p.title,
   src: p.cover,
   labelFocus: p.labelFocus,
+  disc: p.disc,
 }));
 
 function indexOfSlug(slug: string | null): number | null {
@@ -53,7 +54,7 @@ interface ShelfViewProps {
  */
 export function ShelfView({ activeSlideRef, recordOut = false }: ShelfViewProps) {
   const { state, select } = usePlayback();
-  const [index, setIndex] = useState(() => indexOfSlug(state.slug) ?? 0);
+  const [index, setIndex] = useState(() => indexOfSlug(state.slug) ?? indexOfSlug(CASCADE_START) ?? 0);
   const [seenSlug, setSeenSlug] = useState(state.slug);
   const carouselBoxRef = useRef<HTMLDivElement>(null);
 
@@ -100,13 +101,13 @@ export function ShelfView({ activeSlideRef, recordOut = false }: ShelfViewProps)
             autoplay={0}
             index={index}
             onIndexChange={setIndex}
-            // The shelf stays live for a moment after a choice (while the record slides out): not twice.
+            // The shelf stays live for a moment after a choice (while the sleeve slides off): not twice.
             onSelect={(_, i) => {
               if (state.view !== "player") select(cascadeReleases[i].slug);
             }}
             pulledId={recordOut ? state.slug : null}
-            // Under the pointer the chosen record turns at the player's 33 1/3 rpm.
-            spin={1.8}
+            // Under the pointer the chosen record turns slowly, a turn in 6 s: a record being shown, not played.
+            spin={6}
             // Sleeves are square and the record peeks out on the right: a wider, steeper line than
             // bare records need, so the next sleeve does not cover the chosen record.
             spacing={1.4}

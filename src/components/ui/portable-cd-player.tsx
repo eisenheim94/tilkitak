@@ -170,7 +170,10 @@ const R_WELL = 150;
 const WELL_DEPTH = 14;
 const FLOOR_Z = H - WELL_DEPTH;
 const R_DISC = 138;
-const DISC_Z = H - 5;
+// The record lies just under the deck. The well is seen from above at TILT_X, so the deeper it lies
+// the further down the screen it slides against the rim: at 5 px down the gap above it was nearly
+// four times the gap below, and the record looked off centre although it is not.
+const DISC_Z = H - 2;
 
 const LID_INSET = 6;
 const LID_W = WB - LID_INSET * 2;

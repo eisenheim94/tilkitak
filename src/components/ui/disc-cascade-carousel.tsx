@@ -9,8 +9,8 @@ import { feedWheel, initialWheelGesture } from "@/components/ui/wheel-step"
 
 /*
  * Changes from the reference component (docs/reference/cd-prompt.txt):
- * - Items with `src` are drawn as vinyl by VinylFace: black grooved record, cover on a
- *   46% label, 2.4% spindle hole. The CD print, the arc text and the hub are not used for
+ * - Items with `src` are drawn as vinyl by VinylFace: grooved record (black, or the pressing's
+ *   own surface from `disc`), cover on a 46% label, 2.4% spindle hole. The CD print, the arc text and the hub are not used for
  *   them. Items without `src` keep the generated art path, but its look is not maintained.
  * - The light is part of the record: VinylFace draws two fixed highlight wedges inside the
  *   element that rolls and spins, so they turn with the record and never follow the pointer.
@@ -22,11 +22,15 @@ import { feedWheel, initialWheelGesture } from "@/components/ui/wheel-step"
  * - Project rules: square corners on the menu and buttons, hover styles only on fine
  *   pointers, press feedback scale(.97) over 160ms, no background transitions, and
  *   `isolation: isolate` on the root so its internal z-index values stay inside it.
- * - Items with `src` stand in a sleeve: a square of the cover (`.dcc-sleeve`, flat for now),
- *   with the record (`.dcc-rec`: edge and disc) behind it, shifted right in the sleeve's plane by
- *   `--dcc-peek`, a share of the slide: a little for every record, more for the chosen one, more
- *   again under a fine pointer or keyboard focus. The sleeves do not roll; only the record in
- *   them does. The chosen record spins only under the pointer or focus (`spin` seconds a turn).
+ * - Items with `src` stand in a sleeve (`.dcc-sleeve`): a thin box `--dcc-t` deep, the cover in
+ *   front, a back panel, and a spine that shows the cover's own edge (the print wraps round the
+ *   board). Only the spine is shaded; the cover itself is never darkened.
+ *   Its shadow is soft on every side. The record (`.dcc-rec`: edge and disc) sits inside, between
+ *   the panels, shifted right in the sleeve's plane by `--dcc-peek`, a share of the slide: a little
+ *   for every record, more for the chosen one, more again under a fine pointer or keyboard focus,
+ *   where the sleeve also gives way to the left by `--dcc-pull`. The sleeves do not roll; only the
+ *   record in them does. The chosen record spins only under the pointer or focus (`spin` seconds a
+ *   turn).
  * - `pulledId` hides the record of that item (its sleeve stays): the record has been taken out
  *   and a copy of it is on its way elsewhere.
  */
@@ -79,6 +83,8 @@ export type DiscCascadeItem = {
   alt?: string
   /** Circular crop of `src` on the vinyl label: x, y in percent, scale as a multiplier. */
   labelFocus?: { x: number; y: number; scale: number }
+  /** The record's own surface (a coloured pressing), for items with `src`. Absent: a black record. */
+  disc?: string
   /** Generated label pattern. Defaults by position. */
   pattern?: DiscPattern
   /** Generated label colours: background, figure, accent. */
@@ -313,14 +319,14 @@ const PALETTES: [string, string, string][] = [
 const CSS =
   ".dcc-root{position:relative;overflow:hidden;width:100%;container-type:inline-size;" +
   "color:var(--color-foreground,#1a1a1a);user-select:none;-webkit-user-select:none;touch-action:pan-y;" +
-  "-webkit-tap-highlight-color:transparent;isolation:isolate;--dcc-pad:clamp(16px,3.6cqw,44px)}" +
+  "-webkit-tap-highlight-color:transparent;isolation:isolate;--dcc-pad:clamp(16px,3.6cqw,44px);--dcc-t:calc(var(--dcc-s) * .024)}" +
   ".dcc-root[data-dragging],.dcc-root[data-dragging] .dcc-slide{cursor:grabbing}" +
   ".dcc-frame{position:absolute;inset:calc(var(--dcc-pad) * .45);pointer-events:none;z-index:1;" +
   "border:1px solid color-mix(in oklab,currentColor 14%,transparent)}" +
   ".dcc-stage{position:absolute;left:50%;top:calc(52% + var(--dcc-shift,0px));width:var(--dcc-s);aspect-ratio:1/1;" +
   "transform:translate(-50%,-50%);perspective:calc(var(--dcc-s) * 3.2)}" +
   ".dcc-slide{position:absolute;inset:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;" +
-  "cursor:pointer;will-change:transform;transform-style:preserve-3d;--dcc-peek:.12;" +
+  "cursor:pointer;will-change:transform;transform-style:preserve-3d;--dcc-peek:.12;--dcc-pull:0;" +
   "-webkit-tap-highlight-color:transparent}" +
   ".dcc-tilt{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.7,.2,1)}" +
   ".dcc-slide[data-active] .dcc-tilt{transform:translateZ(var(--dcc-lift,0px)) " +
@@ -329,21 +335,48 @@ const CSS =
   ".dcc-shade{position:absolute;inset:0;border-radius:50%;pointer-events:none;" +
   "transform:translate3d(0,7%,-18px) scale(.97);" +
   "background:radial-gradient(circle closest-side,transparent 30%,rgba(0,0,0,.2) 52%,rgba(0,0,0,.1) 80%,transparent 100%)}" +
-  // A record in a sleeve: the record group sits behind the cover and peeks out on the right.
+  // A record in a sleeve. The sleeve is a thin box (`--dcc-t` deep): the cover in front, a back
+  // panel, and the spine, which carries the cover's own edge (the print wraps round the board) and
+  // the only shading; the right side is open. There is no top or bottom face: the cascade leans only
+  // 8deg, so they would show a pixel or two, and Chrome sorts a face along the bottom edge wrongly
+  // against the cover on narrow screens (the record shows through the cover's right half). The record sits inside, between
+  // the panels, and peeks out on the right by `--dcc-peek`. Under a fine pointer the record comes
+  // further out and the sleeve also gives way to the left by `--dcc-pull`.
   ".dcc-slide[data-active]{--dcc-peek:.22}" +
-  "@media (hover:hover) and (pointer:fine){.dcc-slide[data-active]:hover{--dcc-peek:.36}}" +
-  ".dcc-slide[data-active]:focus-visible{--dcc-peek:.36}" +
+  "@media (hover:hover) and (pointer:fine){.dcc-root:not([data-dragging]) .dcc-slide:hover{--dcc-peek:.17;--dcc-pull:.04}" +
+  ".dcc-root:not([data-dragging]) .dcc-slide[data-active]:hover{--dcc-peek:.36;--dcc-pull:.07}}" +
+  ".dcc-slide[data-active]:focus-visible{--dcc-peek:.36;--dcc-pull:.07}" +
   ".dcc-rec{position:absolute;inset:0;transform-style:preserve-3d}" +
   ".dcc-slide[data-sleeve] .dcc-rec{left:3%;top:3%;width:94%;height:94%;" +
-  "transform:translate3d(calc(var(--dcc-peek) * var(--dcc-s)),0,-2px);" +
+  "transform:translate3d(calc(var(--dcc-peek) * var(--dcc-s)),0,calc(var(--dcc-t) * -.45));" +
   "transition:transform .5s var(--ease-out,cubic-bezier(.23,1,.32,1))}" +
+  ".dcc-slide[data-sleeve] .dcc-edge{transform:translateZ(calc(var(--dcc-t) * -.2))}" +
   ".dcc-slide[data-pulled] .dcc-rec{opacity:0}" +
-  ".dcc-slide[data-sleeve] .dcc-shade{border-radius:0;transform:translate3d(0,3%,-18px);background:none;" +
-  "box-shadow:0 calc(var(--dcc-s) * .05) calc(var(--dcc-s) * .09) rgba(0,0,0,.55)}" +
-  ".dcc-sleeve{position:absolute;inset:0;overflow:hidden;background:#151515}" +
+  ".dcc-slide[data-sleeve] .dcc-shade{display:none}" +
+  // Soft shadows with no edge: dark squares faded out on all four sides by an intersected mask.
+  ".dcc-sh,.dcc-rsh{position:absolute;pointer-events:none;background:rgba(0,0,0,.42);" +
+  "-webkit-mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent),linear-gradient(transparent,#000 22%,#000 78%,transparent);" +
+  "-webkit-mask-composite:source-in;" +
+  "mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent),linear-gradient(transparent,#000 22%,#000 78%,transparent);" +
+  "mask-composite:intersect}" +
+  ".dcc-sh{inset:-9% -8% -13%;transform:translate3d(0,0,calc(var(--dcc-t) * -1 - 3px))}" +
+  ".dcc-rsh{inset:-5%;border-radius:50%;transform:translate3d(0,3%,calc(var(--dcc-t) * -.55 - 4px));" +
+  "-webkit-mask:radial-gradient(circle closest-side,#000 62%,transparent);mask:radial-gradient(circle closest-side,#000 62%,transparent)}" +
+  ".dcc-sleeve{position:absolute;inset:0;transform-style:preserve-3d;" +
+  "transform:translate3d(calc(var(--dcc-pull) * var(--dcc-s) * -1),0,0);" +
+  "transition:transform .5s var(--ease-out,cubic-bezier(.23,1,.32,1))}" +
+  ".dcc-sf,.dcc-sb,.dcc-se{position:absolute;overflow:hidden}" +
+  ".dcc-sf{inset:0;background:var(--color-surface,#151515)}" +
+  ".dcc-sb{inset:0;transform:translateZ(calc(var(--dcc-t) * -1));background:var(--color-surface,#151515)}" +
   ".dcc-sleeve img{object-fit:cover}" +
-  ".dcc-sleeve::after{content:\"\";position:absolute;inset:0;pointer-events:none;" +
-  "background:linear-gradient(90deg,transparent 93%,rgba(0,0,0,.3));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}" +
+  // The spine shows the cover's outermost strip at full size: a cover-sized box pinned to its left.
+  ".dcc-sp{position:absolute;width:var(--dcc-s);height:var(--dcc-s)}" +
+  ".dcc-se::after{content:\"\";position:absolute;inset:0}" +
+  ".dcc-se-l{left:0;top:0;width:var(--dcc-t);height:100%;transform-origin:left center;transform:rotateY(90deg)}" +
+  ".dcc-se-l .dcc-sp{left:0;top:0}.dcc-se-l::after{background:linear-gradient(90deg,rgba(255,255,255,.3) 0 1px,rgba(0,0,0,.38) 1px)}" +
+
+  // Light on the board, never shade: the front edge of the top catches it.
+  ".dcc-sf::after{content:\"\";position:absolute;left:0;right:0;top:0;height:1px;background:rgba(255,255,255,.22)}" +
   ".dcc-edge,.dcc-disc{position:absolute;inset:0;border-radius:50%;" +
   "-webkit-mask:radial-gradient(circle closest-side,transparent 2.4%,#000 2.8%);" +
   "mask:radial-gradient(circle closest-side,transparent 2.4%,#000 2.8%)}" +
@@ -420,6 +453,27 @@ const CSS =
   "@media (prefers-reduced-motion:reduce){.dcc-root[data-spin] .dcc-idle{animation:none}.dcc-in,.dcc-list{animation:none}" +
   ".dcc-tilt,.dcc-btn,.dcc-link,.dcc-menubtn svg{transition:none}" +
   ".dcc-slide[data-active] .dcc-tilt{transform:none}}"
+
+// ---- sleeve --------------------------------------------------------------------------
+/**
+ * The sleeve box around a record: shadow, back panel, spine, the cover in front. Both the spine and
+ * the front draw the same cover at the same `sizes`, so the browser loads it once.
+ */
+function Sleeve({ src, eager }: { src: string; eager: boolean }) {
+  const cover = (
+    <Image src={src} alt="" fill sizes="420px" loading={eager ? "eager" : "lazy"} draggable={false} />
+  )
+  return (
+    <span className="dcc-sleeve">
+      <span className="dcc-sh" />
+      <span className="dcc-sb" />
+      <span className="dcc-se dcc-se-l">
+        <span className="dcc-sp">{cover}</span>
+      </span>
+      <span className="dcc-sf">{cover}</span>
+    </span>
+  )
+}
 
 // ---- icons ---------------------------------------------------------------------------
 function Arrow({ dir }: { dir: -1 | 1 }) {
@@ -1133,6 +1187,7 @@ export default function DiscCascadeCarousel({
               <span className="dcc-tilt">
                 <span className="dcc-shade" />
                 <span className="dcc-rec">
+                  {item.src ? <span className="dcc-rsh" /> : null}
                   <span className="dcc-edge" />
                   <span className="dcc-disc">
                     <span className="dcc-roll">
@@ -1142,6 +1197,7 @@ export default function DiscCascadeCarousel({
                             cover={item.src}
                             alt={item.alt ?? item.title}
                             labelFocus={item.labelFocus}
+                            disc={item.disc}
                             sheen
                             sheenOpacity={sheen}
                             eager={Math.abs(i - start) <= 3}
@@ -1159,18 +1215,7 @@ export default function DiscCascadeCarousel({
                     {item.src ? null : <Hub uid={id} />}
                   </span>
                 </span>
-                {item.src ? (
-                  <span className="dcc-sleeve">
-                    <Image
-                      src={item.src}
-                      alt=""
-                      fill
-                      sizes="420px"
-                      loading={Math.abs(i - start) <= 3 ? "eager" : "lazy"}
-                      draggable={false}
-                    />
-                  </span>
-                ) : null}
+                {item.src ? <Sleeve src={item.src} eager={Math.abs(i - start) <= 3} /> : null}
               </span>
             </button>
           )

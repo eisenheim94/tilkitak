@@ -7,14 +7,16 @@ import { copySize, flightFrames, lightFrames, type FlightSpec } from "./flight-g
 interface FlyingVinylProps {
   spec: FlightSpec;
   cover: string;
+  /** The record's own surface, as on the shelf and in the player. */
+  disc?: string;
   labelFocus?: { x: number; y: number; scale: number };
   /** The real record's shadow in the well: it fades in over the last moments of the flight. */
   shadowRef?: RefObject<HTMLDivElement | null>;
   /** The real record in the well: it fades in under the copy just before the copy fades out. */
   discRef?: RefObject<HTMLDivElement | null>;
-  /** The record group in the chosen sleeve on the shelf (with `spec.sleeveExit`): it slides out, then hands over to the copy. */
-  shelfRecordRef?: RefObject<HTMLElement | null>;
-  /** The copy has taken over from the record that slid out of its sleeve (at once when there is no sleeve). */
+  /** The chosen slide on the shelf (with `spec.sleeveExit`): its sleeve slides off the record, which then hands over to the copy. */
+  shelfSlideRef?: RefObject<HTMLElement | null>;
+  /** The copy has taken over from the record its sleeve came off (at once when there is no sleeve). */
   onHandover?: () => void;
   /** The copy has reached the well. The real record is shown from here on. */
   onLand: () => void;
@@ -26,9 +28,9 @@ const FLIGHT_DELAY_MS = 80;
 const FLIGHT_MS = 720;
 
 /**
- * A record in a sleeve first slides out of it on the shelf: the real record, so the sleeve still
- * covers it, while the rest of the stage waits (stage-motion.css, `data-sleeve-exit`). The copy then
- * appears over it, still, and the real one fades; then the flight starts as usual.
+ * A record in a sleeve is first freed on the shelf: the record holds still and the sleeve slides off
+ * it to the left, while the rest of the stage waits (stage-motion.css, `data-sleeve-exit`). The copy
+ * then appears over the record, and the real one fades; then the flight starts as usual.
  */
 const SLEEVE_EXIT_MS = 240;
 const HANDOVER_MS = 60;
@@ -58,8 +60,8 @@ const SWAP_MS = 150;
  * centre, and the matrix that turns the circle's square into the record's parallelogram (its
  * size, the squash a record gets from lying in perspective, its slant). The label's own angle
  * is turned inside that, by the short way round. When the record sits in a sleeve
- * (`spec.sleeveExit`), the real record slides out of it first and the copy takes over once it is out
- * and still (see SLEEVE_EXIT_MS): a flat copy over the sleeve would show the whole record at once.
+ * (`spec.sleeveExit`), the sleeve slides off it first and the copy takes over once the record is clear
+ * (see SLEEVE_EXIT_MS): a flat copy over the sleeve would show the whole record at once.
  *
  * The light changes on the way: the shelf's sheen (fixed to the record) fades out and the
  * platter's light (fixed to the well) fades in, so the copy looks like the real record when the
@@ -71,10 +73,11 @@ const SWAP_MS = 150;
 export function FlyingVinyl({
   spec,
   cover,
+  disc,
   labelFocus,
   shadowRef,
   discRef,
-  shelfRecordRef,
+  shelfSlideRef,
   onHandover,
   onLand,
   onDone,
@@ -99,34 +102,36 @@ export function FlyingVinyl({
     const easing = root.getPropertyValue("--ease-in-out").trim() || "cubic-bezier(0.77, 0, 0.175, 1)";
     const easeOut = root.getPropertyValue("--ease-out").trim() || "cubic-bezier(0.23, 1, 0.32, 1)";
 
-    // The sleeve exit: the real record slides out, then the copy appears over it and it fades.
+    // The sleeve exit: the sleeve slides off the record, then the copy appears over it and it fades.
     const exit = spec.sleeveExit;
-    const shelfRecord = exit ? shelfRecordRef?.current : null;
-    const wait = exit && shelfRecord ? SLEEVE_EXIT_MS : 0;
-    const slideOut = exit
-      ? shelfRecord?.animate([{ transform: exit.from }, { transform: exit.to }], {
-          duration: SLEEVE_EXIT_MS,
-          easing: easeOut,
-          fill: "forwards",
-        })
-      : undefined;
-    // The click takes hold of the record: it stops turning (it may spin under the pointer) and
-    // slides out at the angle the copy was measured with. A script animation overrides the CSS spin.
-    const idle = wait ? shelfRecord?.querySelector<HTMLElement>(".dcc-idle") : null;
-    const heldAt = idle ? getComputedStyle(idle).transform : "none";
-    const hold = idle
-      ? idle.animate([{ transform: heldAt }, { transform: heldAt }], { duration: wait + HANDOVER_MS, fill: "both" })
-      : undefined;
-    // The record leaves on the side of the next sleeve, which is nearer and drawn over this one: the
-    // chosen slide is raised above the others until the copy has taken over, so the record slides
-    // out in front of it, as the copy then flies. (The carousel writes z-index inline every frame;
-    // an animation overrides that.)
-    const raise = wait
-      ? shelfRecord?.closest<HTMLElement>(".dcc-slide")?.animate([{ zIndex: 1000 }, { zIndex: 1000 }], {
-          duration: wait + HANDOVER_MS,
-          fill: "both",
-        })
-      : undefined;
+    const slide = exit ? shelfSlideRef?.current : null;
+    const shelfRecord = slide?.querySelector<HTMLElement>(".dcc-rec") ?? null;
+    const sleeve = slide?.querySelector<HTMLElement>(".dcc-sleeve") ?? null;
+    const wait = exit && shelfRecord && sleeve ? SLEEVE_EXIT_MS : 0;
+    const slideOff =
+      exit && wait
+        ? sleeve?.animate([{ transform: exit.from }, { transform: exit.to }], {
+            duration: SLEEVE_EXIT_MS,
+            easing: easeOut,
+            fill: "forwards",
+          })
+        : undefined;
+    // The click takes hold of the record: it stays where the copy was measured, whatever the pointer
+    // does next. Its shift out of the sleeve and the slide's lean (both follow the pointer) keep their
+    // values until the copy is gone, and it stops turning (it may spin under the pointer) until the
+    // copy has taken over. A script animation overrides the CSS transitions and the spin.
+    const holdStill = (el: HTMLElement | null | undefined, duration: number, fill: FillMode) => {
+      if (!el) return undefined;
+      const at = getComputedStyle(el).transform;
+      return el.animate([{ transform: at }, { transform: at }], { duration, fill });
+    };
+    const holds = wait
+      ? [
+          holdStill(shelfRecord, 1, "forwards"),
+          holdStill(slide?.querySelector<HTMLElement>(".dcc-tilt"), 1, "forwards"),
+          holdStill(shelfRecord?.querySelector<HTMLElement>(".dcc-idle"), wait + HANDOVER_MS, "both"),
+        ]
+      : [];
     // The handover: the copy fades in over the real record, which is gone once the copy is solid
     // (both fading at once would let what is behind them show through midway).
     const handTo = wait
@@ -199,7 +204,7 @@ export function FlyingVinyl({
     const width = window.innerWidth;
     const onResize = () => {
       if (window.innerWidth !== width) {
-        for (const a of [slideOut, hold, raise, handFrom, handTo, shadow, discIn, copyOut]) a?.finish();
+        for (const a of [slideOff, handFrom, handTo, shadow, discIn, copyOut]) a?.finish();
         animation.finish();
       }
     };
@@ -217,14 +222,13 @@ export function FlyingVinyl({
       shadow?.cancel();
       discIn?.cancel();
       copyOut.cancel();
-      slideOut?.cancel();
-      hold?.cancel();
-      raise?.cancel();
+      slideOff?.cancel();
+      for (const a of holds) a?.cancel();
       handFrom?.cancel();
       handTo?.cancel();
     };
     // The refs are stable ref objects: listing them never restarts the flight.
-  }, [spec, shadowRef, discRef, shelfRecordRef]);
+  }, [spec, shadowRef, discRef, shelfSlideRef]);
 
   const d = copySize(spec);
   return (
@@ -243,7 +247,7 @@ export function FlyingVinyl({
         willChange: "transform",
       }}
     >
-      <VinylFace cover={cover} alt="" labelFocus={labelFocus} sheen={false} eager />
+      <VinylFace cover={cover} disc={disc} alt="" labelFocus={labelFocus} sheen={false} eager />
       <span ref={sheenRef} style={VINYL_SHEEN} />
       <span ref={glareRef} style={{ ...PLATTER_GLARE, opacity: 0 }} />
     </div>

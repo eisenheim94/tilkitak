@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cascadeReleases, findProduct, products, soundModeOf } from "./products";
+import { CASCADE_START, cascadeReleases, findProduct, products, soundModeOf } from "./products";
 import { faq, footer, formats, nav } from "./site";
 
 const pub = (p: string) => join(process.cwd(), "public", p);
@@ -36,6 +36,15 @@ describe("products", () => {
       expect(p.url.startsWith("https://tt-records.com.ua/"), p.slug).toBe(true);
     }
   });
+  it("has a file for every record surface, on a vinyl record only", () => {
+    const withDisc = products.filter((p) => p.disc !== undefined);
+    expect(withDisc.map((p) => p.slug)).toContain("karna-gucul-metal-perevidannia");
+    for (const p of withDisc) {
+      expect(p.kind, p.slug).toBe("vinyl");
+      expect(p.disc?.startsWith("/discs/"), p.slug).toBe(true);
+      expect(existsSync(pub(p.disc ?? "")), p.disc).toBe(true);
+    }
+  });
   it("never stores an empty optional field", () => {
     for (const p of products)
       for (const [k, v] of Object.entries(p))
@@ -45,6 +54,10 @@ describe("products", () => {
     expect(cascadeReleases).toHaveLength(12);
     expect(cascadeReleases.every((p) => p.kind === "vinyl")).toBe(true);
     expect(cascadeReleases.some((p) => p.slug === "pokruc-pkrc-golosni")).toBe(false);
+  });
+  it("opens the shelf on Karna, a release in the cascade", () => {
+    expect(CASCADE_START).toBe("karna-gucul-metal-perevidannia");
+    expect(cascadeReleases.some((p) => p.slug === CASCADE_START)).toBe(true);
   });
   it("assigns the sound modes from the spec", () => {
     const mode = Object.fromEntries(cascadeReleases.map((p) => [p.slug, soundModeOf(p)]));

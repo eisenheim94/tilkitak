@@ -1,5 +1,5 @@
 import type { SoundMode } from "@/data/types";
-import type { Command, PlaybackEvent, PlaybackState } from "./types";
+import { PAUSE_CONFIRM_MS, type Command, type PlaybackEvent, type PlaybackState } from "./types";
 
 export const initialState: PlaybackState = {
   view: "shelf",
@@ -18,6 +18,7 @@ export const initialState: PlaybackState = {
   positionMs: 0,
   durationMs: 0,
   positionAt: 0,
+  pausePressedAt: null,
 };
 
 /** Spotify being unavailable turns every release into a silent one. */
@@ -135,6 +136,7 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
         positionAt: e.now,
         loaded: false,
         started: false,
+        pausePressedAt: null,
       };
       if (effectiveMode(base) === "silent") {
         return { ...base, status: "playing", trackIndex: e.silentTrackCount > 0 ? 0 : null };
@@ -154,6 +156,7 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
         playingUri: null,
         staleUri: s.playingUri ?? s.staleUri,
         trackIndex: null,
+        pausePressedAt: null,
       };
 
     case "start-timeout":
@@ -162,6 +165,11 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
     case "spotify-update": {
       if (s.view !== "player" || mode === "silent") return s;
       if (s.status === "starting" && e.playingUri === s.staleUri) return s;
+      // The embed reports every second while it plays: a report sent before it took the visitor's
+      // pause can arrive after the press. Until the embed confirms the pause, it does not count.
+      const awaitingPause =
+        s.status === "paused" && s.pausePressedAt !== null && e.now - s.pausePressedAt < PAUSE_CONFIRM_MS;
+      if (awaitingPause && !e.isPaused) return s;
       const index = s.trackUris.indexOf(e.playingUri);
       let status = s.status;
       if (!e.isBuffering) {
@@ -179,6 +187,7 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
         positionMs: e.positionMs,
         durationMs: e.durationMs,
         positionAt: e.now,
+        pausePressedAt: status === "paused" && !e.isPaused ? s.pausePressedAt : null,
       };
     }
 
@@ -191,9 +200,9 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
         return s;
       }
       if (s.status === "playing") {
-        return { ...s, status: "paused", positionMs: elapsedMs(s, e.now), positionAt: e.now };
+        return { ...s, status: "paused", positionMs: elapsedMs(s, e.now), positionAt: e.now, pausePressedAt: e.now };
       }
-      if (s.status === "paused") return { ...s, status: "starting" };
+      if (s.status === "paused") return { ...s, status: "starting", pausePressedAt: null };
       if ((s.status === "blocked" || s.status === "idle") && s.engine === "ready") {
         return { ...s, status: "starting", loaded: s.loaded || s.uri !== null };
       }

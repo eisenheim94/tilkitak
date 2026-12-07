@@ -5,7 +5,7 @@ import {
   flightFrames,
   frameTransform,
   lightFrames,
-  sleeveExitShift,
+  sleeveClearShift,
   IDENTITY,
   multiply,
   placeFromChain,
@@ -152,11 +152,11 @@ describe("frameTransform", () => {
   });
 });
 
-describe("sleeveExitShift", () => {
-  it("takes the record's left edge a small gap past the sleeve's right edge", () => {
-    // a 300 px sleeve, the record 9 px in from its left edge: shift until that edge is at 309 px
-    expect(sleeveExitShift(300, 9)).toBeCloseTo(300, 9);
-    expect(sleeveExitShift(200, 0)).toBeCloseTo(206, 9);
+describe("sleeveClearShift", () => {
+  it("takes the sleeve's right edge a small gap short of the record's left edge", () => {
+    // a 300 px sleeve, the record's left edge 117 px in from the sleeve's: shift until the sleeve ends at 108 px
+    expect(sleeveClearShift(300, 117)).toBeCloseTo(-192, 9);
+    expect(sleeveClearShift(200, 0)).toBeCloseTo(-206, 9);
   });
 });
 

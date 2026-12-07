@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PlaybackEvent, PlaybackState } from "./types";
+import { PAUSE_CONFIRM_MS, type PlaybackEvent, type PlaybackState } from "./types";
 import { commandsFor, elapsedMs, initialState, reduce, shouldClearStartTimer } from "./reducer";
 
 const ALBUM = { slug: "a", declaredMode: "album" as const, uri: "spotify:album:A", trackUris: ["spotify:track:1", "spotify:track:2"], silentTrackCount: 7 };
@@ -96,11 +96,32 @@ describe("spotify updates", () => {
     expect(reduce(starting, update({ isBuffering: true })).status).toBe("starting");
   });
   it("follows playback started inside the embed", () => {
-    const paused = run(starting, update({}), { type: "play-pressed", now: 3000 });
+    // The embed confirms a pause from the key before it reports playing again.
+    const paused = run(starting, update({}), { type: "play-pressed", now: 3000 }, update({ isPaused: true, now: 3100 }));
     expect(paused.status).toBe("paused");
     expect(reduce(paused, update({ now: 4000 })).status).toBe("playing");
     const blocked = run(starting, { type: "start-timeout" });
     expect(reduce(blocked, update({})).status).toBe("playing");
+  });
+  it("keeps a pause from the key while the embed still reports playing", () => {
+    // The embed sends a playing report every second; one sent before it took the pause arrives after the press.
+    const playing = run(starting, update({ positionMs: 1000, now: 2000 }));
+    const pressed = reduce(playing, { type: "play-pressed", now: 3000 });
+    expect(pressed).toMatchObject({ status: "paused", positionMs: 2000 });
+    const late = reduce(pressed, update({ positionMs: 1990, now: 3050 }));
+    expect(late).toMatchObject({ status: "paused", positionMs: 2000 });
+    const confirmed = reduce(late, update({ isPaused: true, positionMs: 2010, now: 3100 }));
+    expect(confirmed).toMatchObject({ status: "paused", positionMs: 2010, pausePressedAt: null });
+  });
+  it("trusts the embed again when a pause from the key is never confirmed", () => {
+    const pressed = run(starting, update({ now: 2000 }), { type: "play-pressed", now: 3000 });
+    expect(reduce(pressed, update({ now: 3000 + PAUSE_CONFIRM_MS })).status).toBe("playing");
+  });
+  it("forgets a pending pause once the record is resumed, changed or put back", () => {
+    const pressed = run(starting, update({ now: 2000 }), { type: "play-pressed", now: 3000 });
+    expect(reduce(pressed, { type: "play-pressed", now: 3200 }).pausePressedAt).toBeNull();
+    expect(reduce(pressed, { type: "back", now: 3200 }).pausePressedAt).toBeNull();
+    expect(reduce(pressed, { type: "select", ...ALBUM, now: 3200 }).pausePressedAt).toBeNull();
   });
   it("keeps blocked when the embed only reports being paused", () => {
     const blocked = run(starting, { type: "start-timeout" });

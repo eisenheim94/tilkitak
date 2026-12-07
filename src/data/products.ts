@@ -221,6 +221,7 @@ export const products: Product[] = [
     cover: "/covers/karna-gucul-metal-perevidannia.jpg",
     coverWidth: 650,
     coverHeight: 650,
+    disc: "/discs/karna-gucul-metal-perevidannia.jpg",
     inCascade: true,
     tracklist: [
       { pos: "А1", title: "7 Трембіт" },
@@ -590,6 +591,9 @@ export const products: Product[] = [
 ];
 
 export const cascadeReleases: Product[] = products.filter((p) => p.inCascade);
+
+/** The release the shelf opens on before anything is chosen. The cascade keeps its order around it. */
+export const CASCADE_START = "karna-gucul-metal-perevidannia";
 
 export function findProduct(slug: string): Product | undefined {
   return products.find((p) => p.slug === slug);

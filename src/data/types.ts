@@ -56,6 +56,12 @@ export interface Product {
    * leaves the dark label background visible around it.
    */
   labelFocus?: { x: number; y: number; scale: number };
+  /**
+   * "/discs/<slug>.<ext>": the record's own surface (a coloured or marbled pressing), a square seen
+   * straight from above with even light and no glare; the record is cut from it as a circle and
+   * the label still shows the cover. Absent: a black record. Vinyl only.
+   */
+  disc?: string;
   inCascade: boolean;
   tracklist?: SiteTrack[];
   spotify?: SpotifySource;

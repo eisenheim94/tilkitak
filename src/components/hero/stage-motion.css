@@ -21,7 +21,7 @@
   --item-x: 0px;
   --item-y: 24px;
   --back-x: -16px;
-  /* How long the way in waits before the camera moves: the chosen record's slide out of its sleeve
+  /* How long the way in waits before the camera moves: the chosen sleeve's slide off its record
      (SLEEVE_EXIT_MS in flying-vinyl.tsx). The shelf's text fades at once. */
   --stage-wait: 0ms;
 }
