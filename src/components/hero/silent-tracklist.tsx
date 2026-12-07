@@ -1,35 +1,15 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { usePlayback } from "@/components/playback/playback-provider";
 import type { Product } from "@/data/types";
 import { cn } from "@/lib/utils";
 import { groupByDisc } from "./disc-groups";
 
 /**
- * The site track list as plain text, with an honest line about why there is no embed.
- * The highlight follows the playback track index: positions repeat across discs, so the
- * index is the only reliable key.
+ * The site track list as plain text, with an honest line about why there is no embed. Nothing
+ * is marked as playing: a silent record only turns, with no sound and no current track.
  */
 export function SilentTracklist({ release }: { release: Product }) {
-  const { state } = usePlayback();
-  const listRef = useRef<HTMLDivElement>(null);
-  const current = state.trackIndex;
   const tracklist = release.tracklist;
-
-  // Keep the highlighted line inside the scroll box (capped from lg up) without moving the page.
-  useEffect(() => {
-    const box = listRef.current;
-    if (!box || current === null) return;
-    const row = box.querySelector<HTMLElement>("[aria-current]");
-    if (!row) return;
-    // The scroll box is positioned, so it is the row's offsetParent.
-    const top = row.offsetTop;
-    if (top < box.scrollTop) box.scrollTop = top;
-    else if (top + row.offsetHeight > box.scrollTop + box.clientHeight) {
-      box.scrollTop = top + row.offsetHeight - box.clientHeight;
-    }
-  }, [current]);
 
   const line = release.spotify ? "Spotify зараз недоступний" : "Цього релізу немає на Spotify";
 
@@ -37,7 +17,7 @@ export function SilentTracklist({ release }: { release: Product }) {
     <div className="flex flex-col gap-4">
       <p className="font-mono text-[13px] text-muted">{line}</p>
       {tracklist && tracklist.length > 0 ? (
-        <div ref={listRef} className="relative pr-2 lg:max-h-[352px] lg:overflow-y-auto">
+        <div className="relative pr-2 lg:max-h-[352px] lg:overflow-y-auto">
           {groupByDisc(tracklist).map((group, g) => (
             <div key={g} className={cn(g > 0 && "mt-5")}>
               {group.heading ? (
@@ -49,20 +29,9 @@ export function SilentTracklist({ release }: { release: Product }) {
                 {group.tracks.map(({ track, index }) => (
                   <li
                     key={index}
-                    aria-current={index === current ? "true" : undefined}
-                    className={cn(
-                      "-mx-2 flex items-baseline gap-4 px-2 py-1.5 text-sm break-normal hyphens-none",
-                      index === current ? "bg-surface-2 text-foreground" : "text-muted",
-                    )}
+                    className="flex items-baseline gap-4 py-1.5 text-sm text-muted break-normal hyphens-none"
                   >
-                    <span
-                      className={cn(
-                        "w-8 shrink-0 font-mono text-xs",
-                        index === current ? "text-foreground" : "text-subtle",
-                      )}
-                    >
-                      {track.pos}
-                    </span>
+                    <span className="w-8 shrink-0 font-mono text-xs text-subtle">{track.pos}</span>
                     <span>{track.title}</span>
                   </li>
                 ))}

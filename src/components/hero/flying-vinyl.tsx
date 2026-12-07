@@ -1,14 +1,14 @@
 "use client";
 
 import { useLayoutEffect, useRef, type RefObject } from "react";
-import { PLATTER_GLARE, VINYL_SHEEN, VinylFace } from "@/components/vinyl/vinyl-face";
+import { PLATTER_GLARE, VINYL_SHEEN, VinylFace, type VinylSurface } from "@/components/vinyl/vinyl-face";
 import { copySize, flightKeyframes, lightFrames, type FlightSpec } from "./flight-geometry";
 
 interface FlyingVinylProps {
   spec: FlightSpec;
   cover: string;
   /** The record's own surface, as on the shelf and in the player. */
-  disc?: string;
+  surface?: VinylSurface;
   labelFocus?: { x: number; y: number; scale: number };
   /** The real record's shadow in the well: it fades in over the last moments of the flight. */
   shadowRef?: RefObject<HTMLDivElement | null>;
@@ -80,7 +80,7 @@ const SWAP_MS = 150;
 export function FlyingVinyl({
   spec,
   cover,
-  disc,
+  surface,
   labelFocus,
   shadowRef,
   discRef,
@@ -258,7 +258,7 @@ export function FlyingVinyl({
         willChange: "transform",
       }}
     >
-      <VinylFace cover={cover} disc={disc} alt="" labelFocus={labelFocus} sheen={false} eager />
+      <VinylFace cover={cover} surface={surface} alt="" labelFocus={labelFocus} sheen={false} eager />
       <span ref={sheenRef} style={VINYL_SHEEN} />
       <span ref={glareRef} style={{ ...PLATTER_GLARE, opacity: 0 }} />
     </div>

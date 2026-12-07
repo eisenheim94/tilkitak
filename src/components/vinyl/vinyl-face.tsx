@@ -1,11 +1,14 @@
 import type { CSSProperties } from "react";
 import Image from "next/image";
 
+/** A record's own surface: an image cut as a circle (`Product.disc`) or a plain colour (`Product.discColor`). */
+export type VinylSurface = { image: string } | { color: string };
+
 export interface VinylFaceProps {
   cover: string;
   alt: string;
-  /** The record's own surface (`Product.disc`), cut as a circle under the grooves. Absent: black. */
-  disc?: string;
+  /** The record's own surface under the grooves (see `surfaceOf`). Absent: a black record. */
+  surface?: VinylSurface;
   /** Circular crop of the cover on the label, see `Product.labelFocus`. Default 50, 50, 1. */
   labelFocus?: { x: number; y: number; scale: number };
   /** Static highlight, fixed to the record: it turns when the record turns. Default true. */
@@ -38,7 +41,7 @@ const root: CSSProperties = {
 };
 
 // Fine grooves: a thin light line and a thin dark line, about 2.4% of the radius per turn (finer than that turns to moire when the record is small).
-// On a coloured record (`disc`) the dark line is fainter, or the grooves would stripe the colour.
+// On a coloured record (`surface`) the dark line is fainter, or the grooves would stripe the colour.
 const groovesOf = (light: number, dark: number): CSSProperties => ({
   ...fill,
   background: `repeating-radial-gradient(circle closest-side, transparent 0, rgba(255,255,255,${light}) .9%, transparent 1.7%, rgba(0,0,0,${dark}) 2%, transparent 2.4%)`,
@@ -49,8 +52,9 @@ const grooves = groovesOf(0.07, 0.26);
 const groovesOnColour = groovesOf(0.06, 0.14);
 
 // Smooth parts of the record: the band by the label, three gaps between tracks,
-// and the lead-in rim. On a black record the band and the rim are solid; on a coloured one
-// (`disc`) they only shade the surface, so its colour runs through them as in a real pressing.
+// and the lead-in rim. On a black record the band and the rim are solid. On a coloured one
+// (`surface`) they are the pressing's own colour, as in a real one: only the missing grooves set
+// them apart, the rim a touch deeper and the band by the label a touch glossier.
 const trackGaps =
   "radial-gradient(circle closest-side, transparent 0 63.4%, rgba(255,255,255,.04) 63.8% 64.4%, transparent 64.8%, transparent 75.4%, rgba(255,255,255,.04) 75.8% 76.4%, transparent 76.8%, transparent 86.4%, rgba(255,255,255,.04) 86.8% 87.4%, transparent 87.8%)";
 const bandsOf = (rim: string, band: string): CSSProperties => ({
@@ -62,9 +66,9 @@ const bandsOf = (rim: string, band: string): CSSProperties => ({
   ].join(","),
 });
 const bands = bandsOf("#161616", "#171717");
-const bandsOnColour = bandsOf("rgba(0,0,0,.3)", "rgba(0,0,0,.22)");
+const bandsOnColour = bandsOf("rgba(0,0,0,.08)", "rgba(255,255,255,.04)");
 
-const surface: CSSProperties = { objectFit: "cover" };
+const surfaceImage: CSSProperties = { objectFit: "cover" };
 
 // Two opposite soft glares, like light across a pressed record.
 const GLARE =
@@ -126,13 +130,13 @@ const labelRim: CSSProperties = {
 };
 
 /**
- * A record with a cover on its label: black, or the pressing's own surface when `disc` is given.
+ * A record with a cover on its label: black, or the pressing's own surface (an image or a colour).
  * Fills its parent: the parent decides the size and gives the face a square box. Pure markup, no state.
  */
 export function VinylFace({
   cover,
   alt,
-  disc,
+  surface,
   labelFocus = { x: 50, y: 50, scale: 1 },
   sheen = true,
   sheenOpacity = 1,
@@ -140,10 +144,10 @@ export function VinylFace({
   className,
 }: VinylFaceProps) {
   return (
-    <span style={root} className={className}>
-      {disc ? (
+    <span style={surface && "color" in surface ? { ...root, background: surface.color } : root} className={className}>
+      {surface && "image" in surface ? (
         <Image
-          src={disc}
+          src={surface.image}
           alt=""
           fill
           // One size wherever the record is drawn, so the shelf, the flight and the player share one file.
@@ -151,11 +155,11 @@ export function VinylFace({
           loading={eager ? "eager" : "lazy"}
           draggable={false}
           decoding="async"
-          style={surface}
+          style={surfaceImage}
         />
       ) : null}
-      <span aria-hidden="true" style={disc ? groovesOnColour : grooves} />
-      <span aria-hidden="true" style={disc ? bandsOnColour : bands} />
+      <span aria-hidden="true" style={surface ? groovesOnColour : grooves} />
+      <span aria-hidden="true" style={surface ? bandsOnColour : bands} />
       <span aria-hidden="true" style={rim} />
       {sheen ? <span aria-hidden="true" style={{ ...VINYL_SHEEN, opacity: sheenOpacity }} /> : null}
       <span style={labelBox}>

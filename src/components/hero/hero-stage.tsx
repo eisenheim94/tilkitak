@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { usePlayback } from "@/components/playback/playback-provider";
 import { cn } from "@/lib/utils";
 import { FlyingVinyl } from "./flying-vinyl";
+import { surfaceOf } from "@/components/vinyl/surface";
 import type { FlightSpec } from "./flight-geometry";
 import { measureFlight, warnFlight } from "./measure-flight";
 import { NowPlayingAnnouncer, PlayerView } from "./player-view";
@@ -242,7 +243,7 @@ export function HeroStage() {
         <FlyingVinyl
           spec={flight}
           cover={release.cover}
-          disc={release.disc}
+          surface={surfaceOf(release)}
           labelFocus={release.labelFocus}
           shadowRef={shadowRef}
           discRef={discRef}

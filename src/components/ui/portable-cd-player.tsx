@@ -30,7 +30,8 @@ type Mode = "stop" | "play" | "pause";
  *   (platter-spin.ts).
  * - `showPrevKey` / `showNextKey` remove a key and close the gap. `discRef` (a fixed wrapper
  *   around the spinning record) and `playKeyRef` expose the platter and the play key.
- * - The LCD shows `lcdMessage` (blinking) or the track number and mm:ss. Under
+ * - The LCD shows `lcdMessage` (blinking) or the track number and mm:ss (--:-- with `showTime`
+ *   false, for a record with no clock). Under
  *   prefers-reduced-motion the platter does not rotate and the LCD keeps updating.
  * - Accessibility strings are Ukrainian. The reference removed the focus outline from the
  *   keys; here the global focus ring shows. Lid and LED transitions follow the project
@@ -64,6 +65,8 @@ export interface PortableCdPlayerProps {
   mode: Mode;
   /** Time shown on the LCD as mm:ss (always 00:00 in "stop"). */
   elapsedSec: number;
+  /** Show the time on the LCD. False shows --:-- instead (blinking while paused), for a record with no clock. Default true. */
+  showTime?: boolean;
   /** 1-based track number shown in small digits. null or undefined hides it. */
   trackNumber?: number | null;
   /** Up to 7 characters that replace the time and blink, for example LOAD. */
@@ -270,6 +273,7 @@ export function PortableCdPlayer({
   clickSound = true,
   mode,
   elapsedSec,
+  showTime = true,
   trackNumber,
   lcdMessage,
   disc,
@@ -512,6 +516,7 @@ export function PortableCdPlayer({
       : "";
   let big: string;
   if (message) big = blinkOn ? message : "";
+  else if (!showTime) big = mode === "pause" && !blinkOn ? "  :  " : "--:--";
   else if (mode === "stop") big = fmt(0);
   else if (mode === "pause") big = blinkOn ? fmt(elapsedSec) : "  :  ";
   else big = fmt(elapsedSec);

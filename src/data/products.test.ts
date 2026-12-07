@@ -45,6 +45,16 @@ describe("products", () => {
       expect(existsSync(pub(p.disc ?? "")), p.disc).toBe(true);
     }
   });
+  it("gives a record its own colour as #RRGGBB, never together with a surface image, on vinyl only", () => {
+    const coloured = products.filter((p) => p.discColor !== undefined);
+    expect(coloured.find((p) => p.slug === "osinni-pisni")?.discColor).toBe("#FA3701");
+    expect(coloured.find((p) => p.slug === "epolets-garmoniia-xaosu")?.discColor).toBe("#D8CFC9");
+    for (const p of coloured) {
+      expect(p.kind, p.slug).toBe("vinyl");
+      expect(p.discColor, p.slug).toMatch(/^#[0-9A-F]{6}$/);
+      expect(p.disc, p.slug).toBeUndefined();
+    }
+  });
   it("never stores an empty optional field", () => {
     for (const p of products)
       for (const [k, v] of Object.entries(p))
@@ -54,6 +64,14 @@ describe("products", () => {
     expect(cascadeReleases).toHaveLength(12);
     expect(cascadeReleases.every((p) => p.kind === "vinyl")).toBe(true);
     expect(cascadeReleases.some((p) => p.slug === "pokruc-pkrc-golosni")).toBe(false);
+  });
+  it("stands Epolets just before Karna in the cascade, and keeps the site's order elsewhere", () => {
+    const slugs = cascadeReleases.map((p) => p.slug);
+    expect(slugs.indexOf("epolets-garmoniia-xaosu")).toBe(slugs.indexOf("karna-gucul-metal-perevidannia") - 1);
+    expect(new Set(slugs).size).toBe(12);
+    const rest = slugs.filter((s) => s !== "epolets-garmoniia-xaosu");
+    const siteOrder = products.filter((p) => p.inCascade && p.slug !== "epolets-garmoniia-xaosu").map((p) => p.slug);
+    expect(rest).toEqual(siteOrder);
   });
   it("opens the shelf on Karna, a release in the cascade", () => {
     expect(CASCADE_START).toBe("karna-gucul-metal-perevidannia");

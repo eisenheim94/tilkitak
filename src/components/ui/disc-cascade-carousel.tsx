@@ -4,13 +4,13 @@
 import * as React from "react"
 import Image from "next/image"
 
-import { VinylFace } from "@/components/vinyl/vinyl-face"
+import { VinylFace, type VinylSurface } from "@/components/vinyl/vinyl-face"
 import { feedWheel, initialWheelGesture } from "@/components/ui/wheel-step"
 
 /*
  * Changes from the reference component (docs/reference/cd-prompt.txt):
  * - Items with `src` are drawn as vinyl by VinylFace: grooved record (black, or the pressing's
- *   own surface from `disc`), cover on a 46% label, 2.4% spindle hole. The CD print, the arc text and the hub are not used for
+ *   own surface from `surface`), cover on a 46% label, 2.4% spindle hole. The CD print, the arc text and the hub are not used for
  *   them. Items without `src` keep the generated art path, but its look is not maintained.
  * - The light is part of the record: VinylFace draws two fixed highlight wedges inside the
  *   element that rolls and spins, so they turn with the record and never follow the pointer.
@@ -84,7 +84,7 @@ export type DiscCascadeItem = {
   /** Circular crop of `src` on the vinyl label: x, y in percent, scale as a multiplier. */
   labelFocus?: { x: number; y: number; scale: number }
   /** The record's own surface (a coloured pressing), for items with `src`. Absent: a black record. */
-  disc?: string
+  surface?: VinylSurface
   /** Generated label pattern. Defaults by position. */
   pattern?: DiscPattern
   /** Generated label colours: background, figure, accent. */
@@ -1197,7 +1197,7 @@ export default function DiscCascadeCarousel({
                             cover={item.src}
                             alt={item.alt ?? item.title}
                             labelFocus={item.labelFocus}
-                            disc={item.disc}
+                            surface={item.surface}
                             sheen
                             sheenOpacity={sheen}
                             eager={Math.abs(i - start) <= 3}

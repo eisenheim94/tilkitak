@@ -265,6 +265,7 @@ export const products: Product[] = [
     cover: "/covers/osinni-pisni.png",
     coverWidth: 2663,
     coverHeight: 2663,
+    discColor: "#FA3701",
     inCascade: true,
     tracklist: [
       { pos: "A1", title: "Очеретяний кіт – А вже сонце заходить" },
@@ -327,6 +328,7 @@ export const products: Product[] = [
     cover: "/covers/epolets-garmoniia-xaosu.jpeg",
     coverWidth: 3000,
     coverHeight: 3000,
+    discColor: "#D8CFC9",
     labelFocus: { x: 50, y: 54, scale: 1.1 },
     inCascade: true,
     tracklist: [
@@ -590,7 +592,26 @@ export const products: Product[] = [
   },
 ];
 
-export const cascadeReleases: Product[] = products.filter((p) => p.inCascade);
+/**
+ * The cascade keeps the site's order, except where the client asked otherwise: each pair is a
+ * release and the one it stands just before. The rest of the page (all new arrivals) keeps the site's order.
+ */
+const CASCADE_MOVES: readonly (readonly [string, string])[] = [
+  ["epolets-garmoniia-xaosu", "karna-gucul-metal-perevidannia"],
+];
+
+function cascadeOrder(list: Product[]): Product[] {
+  let out = [...list];
+  for (const [slug, before] of CASCADE_MOVES) {
+    const moved = out.find((p) => p.slug === slug);
+    if (!moved || !out.some((p) => p.slug === before)) continue;
+    out = out.filter((p) => p !== moved);
+    out.splice(out.findIndex((p) => p.slug === before), 0, moved);
+  }
+  return out;
+}
+
+export const cascadeReleases: Product[] = cascadeOrder(products.filter((p) => p.inCascade));
 
 /** The release the shelf opens on before anything is chosen. The cascade keeps its order around it. */
 export const CASCADE_START = "karna-gucul-metal-perevidannia";

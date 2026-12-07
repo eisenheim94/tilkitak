@@ -11,7 +11,6 @@ export const initialState: PlaybackState = {
   started: false,
   status: "idle",
   trackUris: [],
-  silentTrackCount: 0,
   playingUri: null,
   staleUri: null,
   trackIndex: null,
@@ -39,8 +38,6 @@ export function elapsedMs(s: PlaybackState, now: number): number {
 export function shouldClearStartTimer(before: PlaybackState, after: PlaybackState): boolean {
   return before.status === "starting" && after.status !== "starting";
 }
-
-const SILENT_PREV_RESTART_MS = 3000;
 
 /**
  * A record picked while the engine was loading has not been handed to the embed
@@ -105,12 +102,7 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
     case "engine-unavailable": {
       const next: PlaybackState = { ...s, engine: "unavailable" };
       if (s.view === "player" && (s.status === "starting" || s.status === "blocked")) {
-        return {
-          ...next,
-          status: "paused",
-          positionMs: 0,
-          trackIndex: s.silentTrackCount > 0 ? 0 : null,
-        };
+        return { ...next, status: "paused", positionMs: 0, trackIndex: null };
       }
       return next;
     }
@@ -128,7 +120,6 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
         declaredMode: e.declaredMode,
         uri: e.uri,
         trackUris: e.trackUris,
-        silentTrackCount: e.silentTrackCount,
         playingUri: null,
         trackIndex: null,
         positionMs: 0,
@@ -138,9 +129,8 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
         started: false,
         pausePressedAt: null,
       };
-      if (effectiveMode(base) === "silent") {
-        return { ...base, status: "playing", trackIndex: e.silentTrackCount > 0 ? 0 : null };
-      }
+      // A silent record just turns: there is no sound, so no current track and no skipping.
+      if (effectiveMode(base) === "silent") return { ...base, status: "playing" };
       if (s.engine === "ready") return { ...base, status: "starting", loaded: true };
       return { ...base, status: "blocked" };
     }
@@ -209,17 +199,9 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
       return s;
     }
 
-    case "next-pressed": {
-      if (mode !== "silent" || s.silentTrackCount === 0) return s;
-      const index = ((s.trackIndex ?? -1) + 1) % s.silentTrackCount;
-      return { ...s, trackIndex: index, positionMs: 0, positionAt: e.now };
-    }
-
-    case "prev-pressed": {
-      if (mode !== "silent" || s.silentTrackCount === 0) return s;
-      const current = s.trackIndex ?? 0;
-      const goPrevious = elapsedMs(s, e.now) < SILENT_PREV_RESTART_MS && current > 0;
-      return { ...s, trackIndex: goPrevious ? current - 1 : current, positionMs: 0, positionAt: e.now };
-    }
+    // Spotify moves through its own tracks (commandsFor); a silent record has none to move through.
+    case "next-pressed":
+    case "prev-pressed":
+      return s;
   }
 }

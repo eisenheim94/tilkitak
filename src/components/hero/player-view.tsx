@@ -7,6 +7,7 @@ import { useElapsedMs } from "@/components/playback/use-elapsed";
 import { Button } from "@/components/ui/button";
 import { PortableCdPlayer } from "@/components/ui/portable-cd-player";
 import { VinylFace } from "@/components/vinyl/vinyl-face";
+import { surfaceOf } from "@/components/vinyl/surface";
 import { ReleasePanel } from "./release-panel";
 
 const MAX_PLAYER = 560;
@@ -45,7 +46,7 @@ function StagePlayer({
   shadowRef?: RefObject<HTMLDivElement | null>;
   wellEmpty?: boolean;
 }) {
-  const { state, release, lcdMessage, canPrev, canNext, togglePlay, next, prev, back } =
+  const { state, mode: sound, release, lcdMessage, canPrev, canNext, togglePlay, next, prev, back } =
     usePlayback();
   const elapsedMs = useElapsedMs();
 
@@ -56,6 +57,8 @@ function StagePlayer({
       size={size}
       mode={mode}
       elapsedSec={Math.floor(elapsedMs / 1000)}
+      // A silent record only turns: no sound, so no clock.
+      showTime={sound !== "silent"}
       trackNumber={state.trackIndex === null ? null : state.trackIndex + 1}
       lcdMessage={lcdMessage}
       showPrevKey={canPrev}
@@ -68,7 +71,7 @@ function StagePlayer({
         release ? (
           <VinylFace
             cover={release.cover}
-            disc={release.disc}
+            surface={surfaceOf(release)}
             alt={release.title}
             labelFocus={release.labelFocus}
             sheen={false}

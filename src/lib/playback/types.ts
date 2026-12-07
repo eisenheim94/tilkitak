@@ -13,7 +13,6 @@ export interface PlaybackState {
   started: boolean; // true once a non-stale playing update arrived for this selection
   status: PlayStatus;
   trackUris: string[]; // album mode only
-  silentTrackCount: number; // length of the site track list, 0 if none
   playingUri: string | null;
   /** URI that was sounding when this selection was made; updates carrying it are stale while starting. */
   staleUri: string | null;
@@ -28,7 +27,7 @@ export interface PlaybackState {
 export type PlaybackEvent =
   | { type: "engine-ready" }
   | { type: "engine-unavailable" }
-  | { type: "select"; slug: string; declaredMode: SoundMode; uri: string | null; trackUris: string[]; silentTrackCount: number; now: number }
+  | { type: "select"; slug: string; declaredMode: SoundMode; uri: string | null; trackUris: string[]; now: number }
   | { type: "back"; now: number }
   | { type: "play-pressed"; now: number }
   | { type: "next-pressed"; now: number }

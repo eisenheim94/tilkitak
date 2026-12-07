@@ -62,6 +62,11 @@ export interface Product {
    * the label still shows the cover. Absent: a black record. Vinyl only.
    */
   disc?: string;
+  /**
+   * "#RRGGBB": the colour of a plain coloured pressing that has no surface image (`disc`). The record
+   * is that colour under the grooves; the label still shows the cover. Vinyl only.
+   */
+  discColor?: string;
   inCascade: boolean;
   tracklist?: SiteTrack[];
   spotify?: SpotifySource;

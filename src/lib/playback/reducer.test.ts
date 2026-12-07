@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { PAUSE_CONFIRM_MS, type PlaybackEvent, type PlaybackState } from "./types";
 import { commandsFor, elapsedMs, initialState, reduce, shouldClearStartTimer } from "./reducer";
 
-const ALBUM = { slug: "a", declaredMode: "album" as const, uri: "spotify:album:A", trackUris: ["spotify:track:1", "spotify:track:2"], silentTrackCount: 7 };
-const SILENT = { slug: "s", declaredMode: "silent" as const, uri: null, trackUris: [], silentTrackCount: 3 };
+const ALBUM = { slug: "a", declaredMode: "album" as const, uri: "spotify:album:A", trackUris: ["spotify:track:1", "spotify:track:2"] };
+const SILENT = { slug: "s", declaredMode: "silent" as const, uri: null, trackUris: [] };
 const run = (s: PlaybackState, ...events: PlaybackEvent[]) => events.reduce(reduce, s);
 const ready = run(initialState, { type: "engine-ready" });
 const update = (o: Partial<Extract<PlaybackEvent, { type: "spotify-update" }>>): PlaybackEvent => ({
@@ -17,10 +17,10 @@ describe("select", () => {
     const s = reduce(ready, e);
     expect(s).toMatchObject({ view: "player", slug: "a", status: "starting", loaded: true });
   });
-  it("plays a release without Spotify silently from 00:00", () => {
+  it("turns a release without Spotify silently, with no current track", () => {
     const e: PlaybackEvent = { type: "select", ...SILENT, now: 500 };
     expect(commandsFor(ready, e)).toEqual([]);
-    expect(reduce(ready, e)).toMatchObject({ status: "playing", trackIndex: 0, positionMs: 0, positionAt: 500 });
+    expect(reduce(ready, e)).toMatchObject({ status: "playing", trackIndex: null, positionMs: 0, positionAt: 500 });
   });
   it("treats every release as silent when Spotify is unavailable", () => {
     const down = run(initialState, { type: "engine-unavailable" });
@@ -52,7 +52,7 @@ describe("select", () => {
     const playing = run(ready, { type: "select", ...ALBUM, now: 0 }, update({}));
     const e: PlaybackEvent = { type: "select", ...SILENT, now: 2000 };
     expect(commandsFor(playing, e)).toEqual([{ type: "pause" }]);
-    expect(reduce(playing, e)).toMatchObject({ slug: "s", status: "playing", trackIndex: 0 });
+    expect(reduce(playing, e)).toMatchObject({ slug: "s", status: "playing", trackIndex: null });
   });
 });
 
@@ -72,6 +72,15 @@ describe("engine", () => {
     // The embed fires ready again after every loadUri.
     expect(commandsFor(started, { type: "engine-ready" })).toEqual([]);
     expect(reduce(started, { type: "engine-ready" })).toEqual(started);
+  });
+  it("turns a record that never started silent and paused, with no current track, when the engine gives up", () => {
+    const waiting = run(initialState, { type: "select", ...ALBUM, now: 0 });
+    expect(reduce(waiting, { type: "engine-unavailable" })).toMatchObject({
+      engine: "unavailable",
+      status: "paused",
+      trackIndex: null,
+      positionMs: 0,
+    });
   });
   it("does not load anything for the shelf or a silent record", () => {
     expect(commandsFor(initialState, { type: "engine-ready" })).toEqual([]);
@@ -179,19 +188,12 @@ describe("keys", () => {
     expect(commandsFor(playing, { type: "next-pressed", now: 0 })).toEqual([{ type: "seek-end" }]);
     expect(commandsFor(playing, { type: "prev-pressed", now: 0 })).toEqual([{ type: "restart" }]);
   });
-  it("steps through the site track list in silent mode", () => {
-    const s0 = run(ready, { type: "select", ...SILENT, now: 0 });
-    const s1 = reduce(s0, { type: "next-pressed", now: 5000 });
-    expect(s1).toMatchObject({ trackIndex: 1, positionMs: 0, positionAt: 5000 });
-    expect(run(s1, { type: "next-pressed", now: 6000 }, { type: "next-pressed", now: 7000 }).trackIndex).toBe(0);
-    expect(reduce(s1, { type: "prev-pressed", now: 6000 }).trackIndex).toBe(0);
-    expect(reduce(s1, { type: "prev-pressed", now: 9000 })).toMatchObject({ trackIndex: 1, positionMs: 0 });
-    expect(commandsFor(s0, { type: "next-pressed", now: 0 })).toEqual([]);
-  });
-  it("does nothing on skip keys when a silent release has no track list", () => {
-    const s = run(ready, { type: "select", ...SILENT, silentTrackCount: 0, now: 0 });
-    expect(s.trackIndex).toBeNull();
-    expect(reduce(s, { type: "next-pressed", now: 1 })).toEqual(s);
+  it("ignores the skip keys in silent mode: there is no current track to move from", () => {
+    const s = run(ready, { type: "select", ...SILENT, now: 0 });
+    for (const type of ["next-pressed", "prev-pressed"] as const) {
+      expect(reduce(s, { type, now: 5000 })).toEqual(s);
+      expect(commandsFor(s, { type, now: 5000 })).toEqual([]);
+    }
   });
 });
 

@@ -5,6 +5,7 @@ import { usePlayback } from "@/components/playback/playback-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import DiscCascadeCarousel from "@/components/ui/disc-cascade-carousel";
 import { CASCADE_START, cascadeReleases } from "@/data/products";
+import { surfaceOf } from "@/components/vinyl/surface";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +17,7 @@ const items = cascadeReleases.map((p) => ({
   title: p.title,
   src: p.cover,
   labelFocus: p.labelFocus,
-  disc: p.disc,
+  surface: surfaceOf(p),
 }));
 
 function indexOfSlug(slug: string | null): number | null {

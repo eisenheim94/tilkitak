@@ -227,11 +227,11 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   }, [createController, clearStartTimer]);
 
   const mode = effectiveMode(state);
-  const hasSiteTracks = state.silentTrackCount > 0;
 
   const api = useMemo<PlaybackApi>(() => {
     const release = state.slug ? (findProduct(state.slug) ?? null) : null;
-    const skipAvailable = mode !== "silent" || hasSiteTracks;
+    // A silent record has no current track, so there is nothing to skip to.
+    const skipAvailable = mode !== "silent";
     let lcdMessage: string | null = null;
     if (mode !== "silent") {
       if (state.status === "starting" || (state.status === "blocked" && state.engine === "loading")) {
@@ -254,7 +254,6 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
           declaredMode: soundModeOf(p),
           uri: p.spotify?.uri ?? null,
           trackUris: p.spotify?.type === "album" ? p.spotify.trackUris : [],
-          silentTrackCount: p.tracklist?.length ?? 0,
           now: performance.now(),
         });
       },
@@ -272,10 +271,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         send({ type: "prev-pressed", now: performance.now() });
       },
       canNext: skipAvailable,
-      canPrev: skipAvailable && (mode === "silent" || SPOTIFY_PREV_SUPPORTED),
+      canPrev: skipAvailable && SPOTIFY_PREV_SUPPORTED,
       lcdMessage,
     };
-  }, [state, mode, hasSiteTracks, send, clearStartTimer]);
+  }, [state, mode, send, clearStartTimer]);
 
   return (
     <HostContext.Provider value={registerHost}>
