@@ -29,8 +29,9 @@ import { feedWheel, initialWheelGesture } from "@/components/ui/wheel-step"
  *   the panels, shifted right in the sleeve's plane by `--dcc-peek`, a share of the slide: a little
  *   for every record, more for the chosen one, more again under a fine pointer or keyboard focus,
  *   where the sleeve also gives way to the left by `--dcc-pull`. The sleeves do not roll; only the
- *   record in them does. The chosen record spins only under the pointer or focus (`spin` seconds a
- *   turn).
+ *   record in them does. The chosen record spins under the pointer or focus (`spin` seconds a
+ *   turn); on a touch screen, which has no pointer to hover, it spins all the time, except while
+ *   dragged.
  * - `pulledId` hides the record of that item (its sleeve stays): the record has been taken out
  *   and a copy of it is on its way elsewhere.
  */
@@ -121,7 +122,10 @@ export type DiscCascadeCarouselProps = {
   tilt?: number
   /** Degrees a disc rolls per step travelled. */
   roll?: number
-  /** Seconds per revolution of the chosen record while it is under the pointer or focused. 0 stops it. */
+  /**
+   * Seconds per revolution of the chosen record while it is under the pointer or focused, and all
+   * the time on a touch screen. 0 stops it.
+   */
   spin?: number
   /** Strength of the highlight drawn on each record, 0–1. */
   sheen?: number
@@ -388,6 +392,9 @@ const CSS =
   "@media (hover:hover) and (pointer:fine){.dcc-root[data-spin] .dcc-slide[data-active]:hover .dcc-idle{animation-play-state:running}}" +
   ".dcc-root[data-spin] .dcc-slide[data-active]:focus-visible .dcc-idle{animation-play-state:running}" +
   ".dcc-root[data-dragging] .dcc-slide .dcc-idle{animation-play-state:paused}" +
+  // A touch screen has no hover to start the spin: the chosen record turns all the time, but not while
+  // dragged, nor while it is out of its sleeve (hidden, its copy is in the player).
+  "@media not all and (hover:hover) and (pointer:fine){.dcc-root[data-spin]:not([data-dragging]) .dcc-slide[data-active]:not([data-pulled]) .dcc-idle{animation-play-state:running}}" +
   "@keyframes dcc-spin{to{transform:rotate(1turn)}}" +
   ".dcc-idle>svg,.dcc-hub{position:absolute;inset:0;width:100%;height:100%;max-width:none;display:block;overflow:visible}" +
   ".dcc-hub{pointer-events:none}" +

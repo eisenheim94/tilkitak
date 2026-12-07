@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { PlayIcon } from "@phosphor-icons/react";
 import { usePlayback } from "@/components/playback/playback-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import DiscCascadeCarousel from "@/components/ui/disc-cascade-carousel";
@@ -107,7 +108,8 @@ export function ShelfView({ activeSlideRef, recordOut = false }: ShelfViewProps)
               if (state.view !== "player") select(cascadeReleases[i].slug);
             }}
             pulledId={recordOut ? state.slug : null}
-            // Under the pointer the chosen record turns slowly, a turn in 6 s: a record being shown, not played.
+            // The chosen record turns slowly, a turn in 6 s, under the pointer or all the time on a
+            // touch screen: a record being shown, not played.
             spin={6}
             // Sleeves are square and the record peeks out on the right: a wider, steeper line than
             // bare records need, so the next sleeve does not cover the chosen record.
@@ -158,7 +160,10 @@ export function ShelfView({ activeSlideRef, recordOut = false }: ShelfViewProps)
             ) : null}
           </p>
           <div className="pointer-events-auto mt-6 flex w-fit flex-wrap gap-3">
-            <Button onClick={() => select(release.slug)}>Поставити платівку</Button>
+            <Button onClick={() => select(release.slug)}>
+              <PlayIcon aria-hidden weight="fill" data-icon="inline-start" />
+              Поставити платівку
+            </Button>
             <a
               href={release.url}
               target="_blank"

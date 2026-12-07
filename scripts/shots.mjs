@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Usage: pnpm shots <path> [--name <name>] [--widths 390,768,1440]
-//        [--click <css selector>]... [--wait <ms>] [--viewport-only]
+//        [--click <css selector>]... [--wait <ms>] [--viewport-only] [--touch]
+// --touch emulates a phone (touch, no hover): without it a 390 px shot shows desktop behaviour.
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
@@ -17,6 +18,7 @@ function parseArgs(argv) {
     clicks: [],
     wait: 300,
     viewportOnly: false,
+    touch: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -29,6 +31,7 @@ function parseArgs(argv) {
     else if (arg === "--click") opts.clicks.push(argv[++i]);
     else if (arg === "--wait") opts.wait = Number(argv[++i]);
     else if (arg === "--viewport-only") opts.viewportOnly = true;
+    else if (arg === "--touch") opts.touch = true;
     else if (arg.startsWith("--")) throw new Error(`Unknown option ${arg}`);
     else if (opts.path === null) opts.path = arg;
     else throw new Error(`Unexpected argument ${arg}`);
@@ -58,6 +61,8 @@ async function main() {
     for (const width of opts.widths) {
       const context = await browser.newContext({
         viewport: { width, height: VIEWPORT_HEIGHT },
+        hasTouch: opts.touch,
+        isMobile: opts.touch,
       });
       const page = await context.newPage();
       await page.goto(`${ORIGIN}${opts.path}`, { waitUntil: "load" });
