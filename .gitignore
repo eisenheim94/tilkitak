@@ -43,3 +43,6 @@ next-env.d.ts
 # local tooling
 .shots/
 .superpowers/
+
+# plans and specs stay local
+/docs/superpowers/
