@@ -66,6 +66,13 @@ export function useBlurSwap<T>(value: T, ref: RefObject<HTMLElement | null>): T 
     if (entries === 0) return;
     const el = ref.current;
     if (!el) return;
+    // A change that landed as the dissolve ended (handled, not yet committed) is still hidden by
+    // its held last frame: show that value instead. The update renders again before paint.
+    if (!Object.is(latest.current, shown)) {
+      setShown(latest.current);
+      setEntries((n) => n + 1);
+      return;
+    }
     const reduce = reducedMotion();
     const from: Keyframe = reduce ? { opacity: 0 } : { opacity: 0, filter: BLURRED };
     const to: Keyframe = reduce ? { opacity: 1 } : { opacity: 1, filter: CLEAR };
@@ -79,7 +86,7 @@ export function useBlurSwap<T>(value: T, ref: RefObject<HTMLElement | null>): T 
       animation.current = null;
       phase.current = "idle";
     };
-  }, [entries, ref]);
+  }, [entries, shown, ref]);
 
   useEffect(() => {
     const running = animation;
