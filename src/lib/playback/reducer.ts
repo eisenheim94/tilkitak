@@ -18,6 +18,7 @@ export const initialState: PlaybackState = {
   durationMs: 0,
   positionAt: 0,
   pausePressedAt: null,
+  playPressedAt: null,
 };
 
 /** Spotify being unavailable turns every release into a silent one. */
@@ -36,7 +37,10 @@ export function elapsedMs(s: PlaybackState, now: number): number {
  * reducer moves the record out of that status, whatever the raw event looked like.
  */
 export function shouldClearStartTimer(before: PlaybackState, after: PlaybackState): boolean {
-  return before.status === "starting" && after.status !== "starting";
+  const startOver = before.status === "starting" && after.status !== "starting";
+  // A resume from the key plays at once; its timer guards it until the embed confirms.
+  const resumeConfirmed = before.playPressedAt !== null && after.playPressedAt === null;
+  return startOver || resumeConfirmed;
 }
 
 /**
@@ -128,6 +132,7 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
         loaded: false,
         started: false,
         pausePressedAt: null,
+        playPressedAt: null,
       };
       // A silent record just turns: there is no sound, so no current track and no skipping.
       if (effectiveMode(base) === "silent") return { ...base, status: "playing" };
@@ -147,19 +152,27 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
         staleUri: s.playingUri ?? s.staleUri,
         trackIndex: null,
         pausePressedAt: null,
+        playPressedAt: null,
       };
 
     case "start-timeout":
-      return s.status === "starting" ? { ...s, status: "blocked" } : s;
+      if (s.status === "starting") return { ...s, status: "blocked" };
+      // A resume from the key that the embed never took: the record stops and asks for a press.
+      if (s.status === "playing" && s.playPressedAt !== null) return { ...s, status: "blocked", playPressedAt: null };
+      return s;
 
     case "spotify-update": {
       if (s.view !== "player" || mode === "silent") return s;
-      if (s.status === "starting" && e.playingUri === s.staleUri) return s;
+      // A report of the record before this one counts neither as a start nor as a press confirmed.
+      if ((s.status === "starting" || s.playPressedAt !== null) && e.playingUri === s.staleUri) return s;
       // The embed reports every second while it plays: a report sent before it took the visitor's
       // pause can arrive after the press. Until the embed confirms the pause, it does not count.
       const awaitingPause =
         s.status === "paused" && s.pausePressedAt !== null && e.now - s.pausePressedAt < PAUSE_CONFIRM_MS;
       if (awaitingPause && !e.isPaused) return s;
+      // Likewise a report of being paused sent before the embed took a resume from the key.
+      const awaitingPlay = s.status === "playing" && s.playPressedAt !== null;
+      if (awaitingPlay && e.isPaused) return s;
       const index = s.trackUris.indexOf(e.playingUri);
       let status = s.status;
       if (!e.isBuffering) {
@@ -178,6 +191,7 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
         durationMs: e.durationMs,
         positionAt: e.now,
         pausePressedAt: status === "paused" && !e.isPaused ? s.pausePressedAt : null,
+        playPressedAt: e.isPaused ? s.playPressedAt : null,
       };
     }
 
@@ -190,11 +204,31 @@ export function reduce(s: PlaybackState, e: PlaybackEvent): PlaybackState {
         return s;
       }
       if (s.status === "playing") {
-        return { ...s, status: "paused", positionMs: elapsedMs(s, e.now), positionAt: e.now, pausePressedAt: e.now };
+        return {
+          ...s,
+          status: "paused",
+          positionMs: elapsedMs(s, e.now),
+          positionAt: e.now,
+          pausePressedAt: e.now,
+          playPressedAt: null,
+        };
       }
-      if (s.status === "paused") return { ...s, status: "starting", pausePressedAt: null };
+      // The embed already played this record: it turns and the clock runs from the press, as the
+      // music does; the embed's report only confirms it (see `playPressedAt`).
+      if (s.status === "paused") {
+        return { ...s, status: "playing", positionAt: e.now, pausePressedAt: null, playPressedAt: e.now };
+      }
+      // A press on a record the embed has not started yet (autoplay blocked, as on a phone): the
+      // music starts with the press, so the record turns with it too, guarded the same way.
       if ((s.status === "blocked" || s.status === "idle") && s.engine === "ready") {
-        return { ...s, status: "starting", loaded: s.loaded || s.uri !== null };
+        return {
+          ...s,
+          status: "playing",
+          loaded: s.loaded || s.uri !== null,
+          positionAt: e.now,
+          pausePressedAt: null,
+          playPressedAt: e.now,
+        };
       }
       return s;
     }

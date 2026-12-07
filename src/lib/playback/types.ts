@@ -22,6 +22,11 @@ export interface PlaybackState {
   positionAt: number; // ms timestamp of the sample
   /** When the visitor paused with the key, until the embed confirms it: reports of playing sent before it took the pause are ignored. */
   pausePressedAt: number | null;
+  /**
+   * When the visitor resumed a paused record with the key, until the embed confirms it: the record
+   * turns at once, and reports of being paused sent before the embed took the resume are ignored.
+   */
+  playPressedAt: number | null;
 }
 
 export type PlaybackEvent =
